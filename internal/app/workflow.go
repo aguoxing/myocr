@@ -173,6 +173,7 @@ func (a *app) adoptImage(name string, data []byte) {
 func (a *app) loadPicture(p *picture) {
 	a.img = p
 	a.imgSource = p.src
+	a.zoom, a.panX, a.panY, a.fitScale = 0, 0, 0, 0
 	a.result = nil
 	a.resultText = ""
 	a.selected = -1

@@ -163,4 +163,8 @@ var zhCN = map[string]string{
 	"Could not check for updates: %s":                            "检查更新失败：%s",
 	"Could not install the update: %s":                           "安装更新失败：%s",
 	"Install and Restart":                                        "安装并重启",
+	"Zoom In":                                                    "放大",
+	"Zoom Out":                                                   "缩小",
+	"Zoom: %s":                                                   "缩放：%s",
+	"Fit to window":                                              "适应窗口",
 }

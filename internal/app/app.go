@@ -81,6 +81,9 @@ type app struct {
 
 	img        *picture
 	imgSource  ui.ImageSource
+	zoom       float32 // manual preview scale; 0 fits the window
+	panX, panY float32
+	fitScale   float32 // fit scale of the last painted preview
 	result     *ocr.Result
 	resultText string
 	resultTab  int

@@ -211,3 +211,22 @@ func TestRailSwitchesPages(t *testing.T) {
 		t.Errorf("page = %v", a.page)
 	}
 }
+
+// Durations read in ms until they pass a second, then in s.
+func TestFormatMS(t *testing.T) {
+	for _, tc := range []struct {
+		ms   float64
+		want string
+	}{
+		{0, "0 ms"},
+		{113, "113 ms"},
+		{999, "999 ms"},
+		{1000, "1.0 s"},
+		{1250, "1.2 s"},
+		{12400, "12.4 s"},
+	} {
+		if got := formatMS(tc.ms); got != tc.want {
+			t.Errorf("formatMS(%v) = %q, want %q", tc.ms, got, tc.want)
+		}
+	}
+}
