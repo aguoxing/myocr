@@ -2,6 +2,8 @@
 
 All notable changes to MyOCR are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/).
 
+The English text is the release body and the update manifest's notes. Chinese translations live in `<!--zh-->…<!--/zh-->` blocks inside each version's section; the app's update dialog shows them to Chinese users and ignores them otherwise.
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
@@ -13,6 +15,17 @@ All notable changes to MyOCR are documented here. The format follows [Keep a Cha
 
 - A left click on the tray icon now restores the main window; before, it did nothing after the window had been closed to the tray.
 
+<!--zh-->
+### 新增
+
+- 图片预览居中显示并支持缩放：悬浮缩放条（缩小 / 百分比 / 放大），放大后可拖动平移，双击在适应窗口与实际大小之间切换。
+- 识别耗时超过一秒后改用秒显示（此前始终显示毫秒）。
+
+### 修复
+
+- 托盘图标左键单击现在可以恢复主窗口；此前窗口关闭到托盘后单击无反应。
+<!--/zh-->
+
 ## [0.1.1] - 2026-11-28
 
 ### Added
@@ -23,6 +36,17 @@ All notable changes to MyOCR are documented here. The format follows [Keep a Cha
 ### Fixed
 
 - The engine status no longer stays at "Loading models…" after switching to another profile.
+
+<!--zh-->
+### 新增
+
+- 随附的 `ppocr_capi.dll` 现在带有版本信息。
+- 更大的模型配置与预处理模型改为发布在单独的 [models-v1](https://github.com/aguoxing/myocr/releases/tag/models-v1) Release，保持更新包小巧。
+
+### 修复
+
+- 切换 OCR 模型配置后，引擎状态不再停留在“正在加载模型…”。
+<!--/zh-->
 
 ## [0.1.0] - 2026-11-28
 
@@ -36,3 +60,16 @@ All notable changes to MyOCR are documented here. The format follows [Keep a Cha
 - Tray icon with close-to-tray and start-at-login
 - Optional local HTTP API
 - Signed auto-update over GitHub Releases with custom mirror support
+
+<!--zh-->
+### 新增
+
+- 首个版本：基于 PP-OCR 的离线单图与批量识别
+- 支持拖拽、打开、粘贴与截图输入
+- 段落 / 逐行排版模式；复制与 TXT / Markdown / JSON 导出
+- 可选的文档方向、文本行方向与 UVDoc 去扭曲模块
+- 中英文界面，浅色 / 深色主题
+- 托盘图标，支持关闭到托盘与开机启动
+- 可选本地 HTTP 接口
+- 基于 GitHub Releases 的签名自动更新，支持自定义镜像
+<!--/zh-->
