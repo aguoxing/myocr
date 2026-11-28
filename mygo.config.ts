@@ -3,7 +3,7 @@ export default ({ command }: { command: string }) => ({
   name: "MyOCR",
   identifier: "dev.aguoxing.myocr",
   slug: "myocr",
-  version: "0.1.0",
+  version: "0.1.1",
   out: "build",
   urlSchemes: [command === "dev" ? "myocr-dev" : "myocr"],
   updates: {

@@ -1,6 +1,6 @@
 # MyOCR
 
-MyOCR 是一个离线的图片文字识别（OCR）桌面应用：Go 编写，界面基于 [mygo](https://github.com/egoist/mygo) 原生 UI，识别引擎为 PP-OCR（v6_tiny），通过 `ppocr_capi` 动态库调用，全程无需联网。
+MyOCR 是一个离线的图片文字识别（OCR）桌面应用：Go 编写，界面基于 [mygo](https://github.com/egoist/mygo) 原生 UI，识别引擎为 PP-OCR（默认 v6_tiny），通过 `ppocr_capi` 动态库调用，全程无需联网。
 
 ## 功能
 
@@ -70,6 +70,24 @@ go tool mygo build -skip-installer
 
 4. 如果发布到自己的服务器（例如国内镜像），把同样结构的目录放到一个 HTTPS 地址下，在 设置 › 更新 › 更新源 中填写该地址即可；留空则使用 GitHub Releases。
 
+## 模型
+
+应用自带 `v6_tiny` 模型（约 6 MB），随安装包和自动更新包分发，开箱即用。
+
+体积更大的其他模型配置（`v5_mobile`、`v5_server`、`v6_medium`、`v6_small`）与预处理模型（`opt`：文档方向、去扭曲、文本行方向）不打进安装包和自动更新包，而是单独发布在 [models-v1](https://github.com/aguoxing/myocr/releases/tag/models-v1) Release 中按需下载：
+
+| 包 | 内容 | 大小 |
+| --- | --- | --- |
+| `myocr-models-v5_mobile.zip` | v5_mobile | 约 21 MB |
+| `myocr-models-v5_server.zip` | v5_server | 约 165 MB |
+| `myocr-models-v6_medium.zip` | v6_medium | 约 133 MB |
+| `myocr-models-v6_small.zip` | v6_small | 约 30 MB |
+| `myocr-models-opt.zip` | 预处理模型 | 约 45 MB |
+
+解压到安装目录的 `models\` 下（得到 `models\v5_server\det\...` 这样的结构），然后在 设置 › OCR 引擎 › 模型配置 中选择即可。模型也可以放在任意目录，在 设置 › OCR 引擎 › 模型文件夹 中指向它：安装目录之外的模型在自动更新时不受影响，放在安装目录 `models\` 下的自定义配置也不会被自动更新删除。
+
+模型来自 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)，遵循其 Apache-2.0 许可。
+
 ## 配置
 
 - `%APPDATA%\MyOCR\settings.json`：语言、外观、识别参数、托盘与更新设置
@@ -88,5 +106,5 @@ internal/export         TXT / Markdown / JSON 导出
 internal/imageio        图片读写
 internal/layout         文本排版重组
 internal/i18n           中英文文案
-resources               图标、native 动态库、模型
+resources               图标、native 动态库、模型（默认 v6_tiny）
 ```
