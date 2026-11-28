@@ -1,0 +1,213 @@
+package app
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"myocr/internal/imageio"
+	"myocr/internal/layout"
+	"myocr/internal/ocr"
+)
+
+// testPicture is an image whose bytes the fake engine ignores.
+func testPicture(name string) *picture {
+	return &picture{
+		name: name,
+		img:  &imageio.Image{Data: []byte("image"), Width: 20, Height: 10},
+	}
+}
+
+// Recognizing shows the text the engine answered with.
+func TestRecognizeShowsResult(t *testing.T) {
+	a := newTestApp()
+	a.img = testPicture("page.png")
+	ch := posts(a)
+
+	a.recognize()
+	runPost(t, ch)
+
+	if a.result == nil {
+		t.Fatal("no result")
+	}
+	if a.resultText != "hello world" {
+		t.Errorf("text = %q", a.resultText)
+	}
+	if a.busy {
+		t.Error("still busy")
+	}
+}
+
+// An answer for the image before the current one is dropped: the text always
+// belongs to the picture on screen.
+func TestSwitchingImageDropsOldResult(t *testing.T) {
+	a := newTestApp()
+	ch := posts(a)
+	fake := a.eng.(*fakeEngine)
+
+	fake.gate = make(chan struct{})
+	a.loadPicture(testPicture("first.png"))
+	<-fake.started
+
+	a.loadPicture(testPicture("second.png"))
+	<-fake.started
+
+	close(fake.gate)
+	runPost(t, ch)
+	runPost(t, ch)
+
+	if a.img == nil || a.img.name != "second.png" {
+		t.Fatalf("picture = %v", a.img)
+	}
+	if a.result == nil || a.resultText != "hello world" {
+		t.Errorf("result = %v, text = %q", a.result, a.resultText)
+	}
+	if a.busy {
+		t.Error("still busy")
+	}
+}
+
+// A failed recognition keeps its reason and no text.
+func TestRecognitionFailure(t *testing.T) {
+	a := newTestApp()
+	fake := a.eng.(*fakeEngine)
+	fake.err = os.ErrNotExist
+	a.img = testPicture("page.png")
+	ch := posts(a)
+
+	a.recognize()
+	runPost(t, ch)
+
+	if a.result != nil || a.resultText != "" {
+		t.Errorf("result = %v, text = %q", a.result, a.resultText)
+	}
+	if a.errText == "" {
+		t.Error("no reason shown")
+	}
+	if a.busy {
+		t.Error("still busy")
+	}
+}
+
+// Running the batch recognizes each image in order and ends not busy.
+func TestBatchRecognizesEveryImage(t *testing.T) {
+	a := newTestApp()
+	ch := posts(a)
+	a.appendBatch(testPicture("one.png"))
+	a.appendBatch(testPicture("two.png"))
+
+	a.runBatch()
+	if !a.batchBusy {
+		t.Fatal("not busy after starting")
+	}
+	runPost(t, ch)
+	runPost(t, ch)
+	runPost(t, ch)
+
+	if a.batchBusy {
+		t.Error("still busy after the last post")
+	}
+	for _, it := range a.batch {
+		if it.text != "hello world" {
+			t.Errorf("%s: text = %q, err = %q", it.name, it.text, it.err)
+		}
+	}
+	if got := a.doneCount(); got != 2 {
+		t.Errorf("done = %d", got)
+	}
+}
+
+// Clearing the batch while a run posts its answers drops them.
+func TestClearBatchDropsRunningResults(t *testing.T) {
+	a := newTestApp()
+	ch := posts(a)
+	fake := a.eng.(*fakeEngine)
+	fake.gate = make(chan struct{})
+	a.appendBatch(testPicture("one.png"))
+
+	a.runBatch()
+	<-fake.started
+	a.clearBatch()
+	close(fake.gate)
+	runPost(t, ch)
+	runPost(t, ch)
+
+	if len(a.batch) != 0 || a.batchBusy {
+		t.Errorf("batch = %d items, busy = %v", len(a.batch), a.batchBusy)
+	}
+}
+
+// The layout setting decides how the recognized lines read.
+func TestLayoutShapesText(t *testing.T) {
+	a := newTestApp()
+	a.eng.(*fakeEngine).result = &ocr.Result{Lines: []ocr.Line{
+		{Text: "one", X1: 0, Y1: 0, X2: 50, Y2: 0, X3: 50, Y3: 20, X4: 0, Y4: 20},
+		{Text: "two", X1: 0, Y1: 30, X2: 50, Y2: 30, X3: 50, Y3: 50, X4: 0, Y4: 50},
+	}}
+	a.setLayout(layout.MultiNone)
+	a.img = testPicture("page.png")
+	ch := posts(a)
+
+	a.recognize()
+	runPost(t, ch)
+	if a.resultText != "one two" {
+		t.Errorf("multi_none: text = %q", a.resultText)
+	}
+
+	a.setLayout(layout.MultiLine)
+	if a.resultText != "one\ntwo" {
+		t.Errorf("multi_line: text = %q", a.resultText)
+	}
+}
+
+// Dropping an image on the window loads and recognizes it.
+func TestDropLoadsAndRecognizes(t *testing.T) {
+	a := newTestApp()
+	ch := posts(a)
+
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "dropped.png")
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	a.dropPaths([]string{path})
+	runPost(t, ch)
+	runPost(t, ch)
+
+	if a.img == nil || a.img.name != "dropped.png" {
+		t.Fatalf("picture = %v", a.img)
+	}
+	if a.resultText != "hello world" {
+		t.Errorf("text = %q", a.resultText)
+	}
+}
+
+// The rail switches the page it shows.
+func TestRailSwitchesPages(t *testing.T) {
+	a := newTestApp()
+	tt := viewOf(a)
+
+	if err := tt.Click("Batch"); err != nil {
+		t.Fatal(err)
+	}
+	if a.page != pageBatch {
+		t.Errorf("page = %v", a.page)
+	}
+	if err := tt.Click("Recognize"); err != nil {
+		t.Fatal(err)
+	}
+	if a.page != pageRecognize {
+		t.Errorf("page = %v", a.page)
+	}
+}

@@ -1,0 +1,92 @@
+# MyOCR
+
+MyOCR 是一个离线的图片文字识别（OCR）桌面应用：Go 编写，界面基于 [mygo](https://github.com/egoist/mygo) 原生 UI，识别引擎为 PP-OCR（v6_tiny），通过 `ppocr_capi` 动态库调用，全程无需联网。
+
+## 功能
+
+- 识别：拖拽、打开、粘贴或截图，单图即时识别
+- 批量：一次选择多张图片批量识别
+- 布局：多栏/单栏，按段落或逐行输出
+- 导出：一键复制，导出 TXT、Markdown、JSON
+- 预处理：文档方向、文本行方向、UVDoc 去扭曲等可选模块
+- 界面：中文/英文/跟随系统，浅色/深色主题
+- HTTP 接口：可选开启本地 HTTP 服务（默认端口 1224），供其他程序调用识别
+- 托盘：托盘图标与菜单（显示窗口、设置、检查更新、退出），关闭窗口时保持运行，开机时启动
+- 自动更新：基于 GitHub Releases 的签名更新，支持自定义更新源镜像
+
+## 运行环境
+
+- Windows 10/11 x64
+- Go 1.27 及以上
+- 识别所需的 `ppocr_capi.dll` 与 `v6_tiny` 模型随仓库放在 `resources/native` 与 `resources/models`
+
+## 开发
+
+```sh
+go build -o build/MyOCR.exe .
+./build/MyOCR.exe
+```
+
+也可以直接 `go run .`。普通构建没有打包信息，自动更新处于禁用状态（设置 › 更新 中会提示“此版本未配置自动更新”），窗口版本号显示为 `dev`。
+
+测试：
+
+```sh
+go test ./...
+```
+
+## 打包发布
+
+版本号在 `mygo.config.ts` 中维护，用 mygo 工具链打包：
+
+```sh
+go tool mygo build -skip-installer
+```
+
+产物在 `build/windows-amd64/`（windows 安装包默认还需要 NSIS，`-skip-installer` 可跳过）。
+
+### 签名与自动更新
+
+自动更新由 `mygo.Updater` 完成：发布包用 Ed25519 私钥签名，应用内置对应公钥校验。
+
+1. 首次需要生成签名密钥（只需一次）：
+
+   ```sh
+   go tool mygo keygen
+   ```
+
+   密钥写在 `%APPDATA%\mygo\update-keys\mygo-update.key`（私钥）和 `mygo-update.pub`（公钥）。公钥已填入 `mygo.config.ts` 的 `updates.publicKey`。私钥务必离线备份，且不要提交到仓库——丢失后已安装的版本将无法再收到更新。
+
+2. 带更新包的构建：
+
+   ```sh
+   MYGO_UPDATER_PRIVATE_KEY="$(cat "$APPDATA/mygo/update-keys/mygo-update.key")" \
+     go tool mygo build -skip-installer
+   ```
+
+   除安装包外还会生成 `myocr-<版本>-windows-amd64.tar.gz` 和 `update-windows-amd64.json`。
+
+3. 把上述更新文件上传到 GitHub Release（仓库 `aguoxing/myocr`）。应用默认从 `releases/latest/download/` 读取更新清单，因此发布新版本后，旧版本会在下次检查时发现它。
+
+4. 如果发布到自己的服务器（例如国内镜像），把同样结构的目录放到一个 HTTPS 地址下，在 设置 › 更新 › 更新源 中填写该地址即可；留空则使用 GitHub Releases。
+
+## 配置
+
+- `%APPDATA%\MyOCR\settings.json`：语言、外观、识别参数、托盘与更新设置
+- `%APPDATA%\MyOCR\window-state.json`：窗口大小与位置
+
+## 目录结构
+
+```
+main.go                 入口，嵌入应用图标
+mygo.config.ts          mygo 构建配置：版本、更新发布源、公钥
+internal/app            窗口、页面、设置、托盘、自动更新
+internal/ocr            ppocr_capi 动态绑定与模型管理
+internal/api            本地 HTTP 接口
+internal/capture        截图
+internal/export         TXT / Markdown / JSON 导出
+internal/imageio        图片读写
+internal/layout         文本排版重组
+internal/i18n           中英文文案
+resources               图标、native 动态库、模型
+```

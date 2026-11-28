@@ -1,0 +1,91 @@
+// Package i18n is the app's languages. The English text is the key: T returns
+// it as it is in English, and its translation in any other language. Keys are
+// literal strings at the call, for a test to find them all (see catalog_test).
+package i18n
+
+import (
+	"fmt"
+	"strings"
+	"sync/atomic"
+)
+
+const (
+	// System is the setting of following the system's language: see Resolve.
+	System  = "system"
+	English = "en"
+	Chinese = "zh-CN"
+)
+
+// Languages are those the listener can choose, each named in itself.
+var Languages = []struct{ Code, Name string }{
+	{English, "English"},
+	{Chinese, "简体中文"},
+}
+
+// Resolve is the language to speak for a setting: the one chosen, or for
+// System, the first of those the system prefers that the app has, or else
+// English. All of Chinese reads Chinese.
+func Resolve(setting string, preferred []string) string {
+	if setting == English || setting == Chinese {
+		return setting
+	}
+	for _, tag := range preferred {
+		base, _, _ := strings.Cut(strings.ToLower(strings.ReplaceAll(tag, "_", "-")), "-")
+		switch base {
+		case "zh":
+			return Chinese
+		case "en":
+			return English
+		}
+	}
+	return English
+}
+
+var language atomic.Pointer[string]
+
+// SetLanguage switches the language of what T returns from now on. A language
+// the app doesn't have is English.
+func SetLanguage(code string) {
+	if code != Chinese {
+		code = English
+	}
+	language.Store(&code)
+}
+
+// Language returns the language T translates to.
+func Language() string {
+	if l := language.Load(); l != nil {
+		return *l
+	}
+	return English
+}
+
+// T returns the text in the listener's language.
+func T(text string) string {
+	if Language() == Chinese {
+		if zh, ok := zhCN[text]; ok {
+			return zh
+		}
+	}
+	return text
+}
+
+// TC is T of a text that reads differently by what it's about. The catalog has
+// it as "text|context", and English reads the text.
+func TC(text, context string) string {
+	if Language() == Chinese {
+		if zh, ok := zhCN[text+"|"+context]; ok {
+			return zh
+		}
+	}
+	return text
+}
+
+// Tf is T of a format, formatted. Its arguments must stay in the order the
+// English has them, or the translation numbers them, as %[2]d.
+func Tf(format string, args ...any) string {
+	return fmt.Sprintf(T(format), args...)
+}
+
+// N marks text for translation where it's kept to show later, through T.
+func N(text string) string { return text }
