@@ -68,6 +68,9 @@ func (a *app) syncTray() {
 		if err != nil {
 			return
 		}
+		// Windows shows the menu on right-click; a left click brings the
+		// window back, like the menu's 显示 item.
+		t.OnClick(a.showMain)
 		a.tray = t
 		return
 	}
