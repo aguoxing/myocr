@@ -29,6 +29,11 @@ func TestLocalizedNotes(t *testing.T) {
 	if got := localizedNotes("<!--en-->\n- A.\n<!--/en-->"); got != "- A." {
 		t.Fatalf("english fallback = %q", got)
 	}
+	// An English interface never shows a Chinese block or its markers.
+	i18n.SetLanguage(i18n.English)
+	if got := localizedNotes("### Added\n- A.\n\n<!--zh-->### 新增\n- B。<!--/zh-->"); strings.Contains(got, "<!--") || strings.Contains(got, "B。") {
+		t.Fatalf("english notes keep the chinese block: %q", got)
+	}
 }
 
 func TestCleanNoteLines(t *testing.T) {

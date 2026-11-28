@@ -16,11 +16,35 @@ func localizedNotes(notes string) string {
 		if block, ok := notesBlock(notes, "zh"); ok {
 			return block
 		}
+		if block, ok := notesBlock(notes, "en"); ok {
+			return block
+		}
+		return notes
 	}
 	if block, ok := notesBlock(notes, "en"); ok {
 		return block
 	}
+	// English notes may carry a Chinese block without an English one; never
+	// show its markers.
+	if rest, ok := withoutBlock(notes, "zh"); ok {
+		return strings.TrimSpace(rest)
+	}
 	return notes
+}
+
+// withoutBlock removes the <!--tag-->…<!--/tag--> block and its markers.
+func withoutBlock(notes, tag string) (string, bool) {
+	open, close := "<!--"+tag+"-->", "<!--/"+tag+"-->"
+	start := strings.Index(notes, open)
+	if start < 0 {
+		return notes, false
+	}
+	rest := notes[start+len(open):]
+	end := strings.Index(rest, close)
+	if end < 0 {
+		return notes, false
+	}
+	return notes[:start] + rest[end+len(close):], true
 }
 
 func notesBlock(notes, tag string) (string, bool) {
