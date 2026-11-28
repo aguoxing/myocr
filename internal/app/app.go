@@ -107,12 +107,13 @@ type app struct {
 	tray     *mygo.Tray
 	trayIcon []byte
 
-	updState    updateState
-	upd         *mygo.Update
-	updVersion  string
-	updNotes    string
-	updProgress float64
-	updErr      string
+	updState     updateState
+	upd          *mygo.Update
+	updVersion   string
+	updNotes     string
+	updNotesOpen bool
+	updProgress  float64
+	updErr       string
 }
 
 // Run runs the app until it quits. icon is the app's PNG.

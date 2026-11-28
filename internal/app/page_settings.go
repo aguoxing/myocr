@@ -246,13 +246,38 @@ func (a *app) updateRows(c *ui.Context) {
 		}
 		switch a.updState {
 		case updAvailable:
-			ui.Button(c, i18n.T("Install and Restart")).OnClick(a.installUpdate)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				if strings.TrimSpace(a.updNotes) != "" {
+					if btn := ui.Button(c, i18n.T("What's new")); btn.Clicked() {
+						a.updNotesOpen = true
+					}
+				}
+				ui.Button(c, i18n.T("Install and Restart")).OnClick(a.installUpdate)
+			})
 		case updChecking:
 		default:
 			if sw := ui.Button(c, i18n.T("Check for Updates")); sw.Clicked() {
 				a.checkUpdates(false)
 			}
 		}
+	})
+
+	ui.Modal(c, &a.updNotesOpen, func() {
+		ui.Text(c, i18n.Tf("What's new in MyOCR %s", a.updVersion)).FontSize(15).Bold()
+		ui.Scroll(c).Width(420).MaxHeight(320).Gap(6).Children(func() {
+			for _, line := range cleanNoteLines(localizedNotes(a.updNotes)) {
+				if line.head {
+					ui.Text(c, line.text).Width(420).FontSize(12).Bold().TextColor(a.pal.text)
+					continue
+				}
+				ui.Text(c, line.text).Width(420).FontSize(12).TextColor(a.pal.muted).Wrap()
+			}
+		})
+		ui.Row(c).Justify(ui.End).Children(func() {
+			if ui.PrimaryButton(c, i18n.T("Done")).Clicked() {
+				a.updNotesOpen = false
+			}
+		})
 	})
 }
 
@@ -265,14 +290,7 @@ func (a *app) updateLabel() (string, ui.Color, bool) {
 	case updCurrent:
 		return i18n.T("You're on the latest version."), a.pal.success, false
 	case updAvailable:
-		hint := i18n.Tf("Version %s is available.", a.updVersion)
-		if notes := strings.TrimSpace(a.updNotes); notes != "" {
-			if r := []rune(notes); len(r) > 600 {
-				notes = string(r[:600]) + "…"
-			}
-			hint += "\n" + notes
-		}
-		return hint, a.pal.accent, false
+		return i18n.Tf("Version %s is available.", a.updVersion), a.pal.accent, false
 	case updDownloading:
 		p := a.updProgress
 		if p < 0 {
