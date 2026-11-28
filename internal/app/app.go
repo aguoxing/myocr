@@ -369,9 +369,14 @@ func (a *app) engineConfig() (ocr.Config, error) {
 }
 
 func (a *app) warmEngine() {
-	if err := a.eng.Warm(); err != nil {
-		a.post(func() { a.engineNote = err.Error() })
-	}
+	err := a.eng.Warm()
+	a.post(func() {
+		if err != nil {
+			a.engineNote = err.Error()
+		} else {
+			a.engineNote = ""
+		}
+	})
 }
 
 func hasArg(args []string, want string) bool {
