@@ -2,7 +2,14 @@
 
 English | [简体中文](README.md)
 
-MyOCR is an offline OCR desktop app for images, written in Go. The UI is built with the native [mygo](https://github.com/egoist/mygo) toolkit, and recognition runs on PP-OCR (v6_tiny by default) through the `ppocr_capi` dynamic library — no network required.
+MyOCR is an offline OCR desktop app for images, written in Go. The UI is built with the native [mygo](https://github.com/egoist/mygo) toolkit, and recognition runs on PP-OCR (v6_tiny by default) through the `ppocr_capi` dynamic library — no network required. Recognition is CPU-only: no GPU or CUDA needed.
+
+![MyOCR recognition window](docs/screenshot-en.png)
+
+<p align="center">
+  <img src="docs/screenshot-settings-en.png" width="49%" alt="Settings">
+  <img src="docs/screenshot-about-en.png" width="49%" alt="About">
+</p>
 
 ## Features
 

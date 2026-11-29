@@ -2,7 +2,14 @@
 
 [English](README.en.md) | 简体中文
 
-MyOCR 是一个离线的图片文字识别（OCR）桌面应用：Go 编写，界面基于 [mygo](https://github.com/egoist/mygo) 原生 UI，识别引擎为 PP-OCR（默认 v6_tiny），通过 `ppocr_capi` 动态库调用，全程无需联网。
+MyOCR 是一个离线的图片文字识别（OCR）桌面应用：Go 编写，界面基于 [mygo](https://github.com/egoist/mygo) 原生 UI，识别引擎为 PP-OCR（默认 v6_tiny），通过 `ppocr_capi` 动态库调用，全程无需联网。识别完全在 CPU 上运行，无需 GPU 或 CUDA。
+
+![MyOCR 识别界面](docs/screenshot-zh.png)
+
+<p align="center">
+  <img src="docs/screenshot-settings-zh.png" width="49%" alt="设置">
+  <img src="docs/screenshot-about-zh.png" width="49%" alt="关于">
+</p>
 
 ## 功能
 
