@@ -4,6 +4,18 @@ All notable changes to MyOCR are documented here. The format follows [Keep a Cha
 
 The English text is the release body and the update manifest's notes. Chinese translations live in `<!--zh-->…<!--/zh-->` blocks inside each version's section; the app's update dialog shows them to Chinese users and ignores them otherwise.
 
+## [0.1.3] - 2026-12-01
+
+### Changed
+
+- Refreshed the bundled `ppocr_capi` engine. Its C exports are now guarded against C++ exceptions, so an allocation failure reports an error (`-7`/`-8`) instead of terminating the app; ONNX Runtime warnings stay off stderr; and the recognition dictionary can be read from the model's `character` metadata.
+
+<!--zh-->
+### 变更
+
+- 更新随附的 `ppocr_capi` 引擎。其 C 接口新增异常保护：内存分配失败时返回错误码（`-7`/`-8`），不再直接终止应用；ONNX Runtime 的警告不再输出到 stderr；并支持从模型的 `character` 元数据读取识别字典。
+<!--/zh-->
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
