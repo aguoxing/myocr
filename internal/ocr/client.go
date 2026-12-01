@@ -18,8 +18,22 @@ type ocrFn func(h uintptr, data *uint8, size int32, out *unsafe.Pointer, outLen 
 	errBuf unsafe.Pointer, errCap int32) int32
 type freeFn func(p unsafe.Pointer)
 type destroyFn func(h uintptr)
+type queryCapsFn func(caps *cCaps, errBuf *byte, errCap int32) int32
 
-const optionsVersion = 1
+const optionsVersion = 2
+
+// Compute selects the backend for detection and recognition. The optional
+// preprocessing modules always run on the CPU.
+type Compute int32
+
+const (
+	// ComputeAuto uses the GPU when the library can use one, else the CPU.
+	ComputeAuto Compute = 0
+	// ComputeCPU forces the CPU provider.
+	ComputeCPU Compute = 1
+	// ComputeGPU requires the GPU provider and fails when none is usable.
+	ComputeGPU Compute = 2
+)
 
 const (
 	// ModuleDocOrientation rotates a page by 0/90/180/270 degrees first.
@@ -36,6 +50,38 @@ type cOptions struct {
 	docOrientation *byte
 	unwarp         *byte
 	textlineOri    *byte
+	compute        int32
+}
+
+// capabilitiesVersion is ppocr_capabilities.version this binding fills.
+const capabilitiesVersion = 1
+
+// cCaps mirrors ppocr_capabilities. Its layout must match the header exactly,
+// as the library reads version and size to know what it may write.
+type cCaps struct {
+	version           uint32
+	size              uint32
+	cpuCores          int32
+	dx12Available     int32
+	gpuEPAvailable    int32
+	activeCompute     int32
+	gpuDedicatedVRAM  int64
+	gpuName           [128]byte
+	dmlRuntimePresent int32
+	dmlVersion        [32]byte
+}
+
+// Capabilities is what this machine and this build can do, as the library
+// reports it.
+type Capabilities struct {
+	CPUCores         int     `json:"cpuCores"`
+	DX12Available    bool    `json:"dx12Available"`
+	GPUAvailable     bool    `json:"gpuAvailable"`
+	ActiveCompute    Compute `json:"activeCompute"`
+	GPUDedicatedVRAM int64   `json:"gpuDedicatedVRAM"`
+	GPUName          string  `json:"gpuName"`
+	DMLPresent       bool    `json:"dmlPresent"`
+	DMLVersion       string  `json:"dmlVersion"`
 }
 
 // Modules enables optional preprocessing models; empty paths stay off.
@@ -67,6 +113,7 @@ type Client struct {
 	free    freeFn
 	destroy destroyFn
 
+	lib    uintptr
 	handle uintptr
 	mu     sync.Mutex
 }
@@ -89,21 +136,22 @@ func cString(buf []byte) string {
 	return string(buf)
 }
 
-// Open loads the library and creates an engine. Paths are UTF-8 on every
-// platform. An empty dict reads the dictionary from the ONNX metadata.
+// Open loads the library and creates an engine on the CPU. Paths are UTF-8 on
+// every platform. An empty dict reads the dictionary from the ONNX metadata.
+// Use OpenWith to choose a GPU build's compute backend.
 func Open(libPath, detModel, recModel, dict string, threads int) (*Client, error) {
-	return OpenWith(libPath, detModel, recModel, dict, threads, Modules{})
+	return OpenWith(libPath, detModel, recModel, dict, threads, Modules{}, ComputeCPU)
 }
 
-// OpenWith is Open plus optional preprocessing modules. The library stays
-// loaded for the process lifetime, so callers keep one Client rather than
-// opening an engine per image.
-func OpenWith(libPath, detModel, recModel, dict string, threads int, mods Modules) (*Client, error) {
+// OpenWith is Open plus optional preprocessing modules and the compute
+// backend. The library stays loaded for the process lifetime, so callers keep
+// one Client rather than opening an engine per image.
+func OpenWith(libPath, detModel, recModel, dict string, threads int, mods Modules, compute Compute) (*Client, error) {
 	lib, err := loadLibrary(libPath)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", libPath, err)
 	}
-	var c Client
+	c := Client{lib: lib}
 	if err := bind(lib, "ppocr_create_v2", &c.create); err != nil {
 		return nil, err
 	}
@@ -148,15 +196,13 @@ func OpenWith(libPath, detModel, recModel, dict string, threads int, mods Module
 		}
 	}
 
-	var options *cOptions
-	if flags := mods.flags(); flags != 0 {
-		options = &cOptions{
-			version:        optionsVersion,
-			flags:          flags,
-			docOrientation: doc8,
-			unwarp:         unwarp8,
-			textlineOri:    textline8,
-		}
+	options := &cOptions{
+		version:        optionsVersion,
+		flags:          mods.flags(),
+		docOrientation: doc8,
+		unwarp:         unwarp8,
+		textlineOri:    textline8,
+		compute:        int32(compute),
 	}
 
 	errBuf := make([]byte, 512)
@@ -242,4 +288,34 @@ func Version(libPath string) (string, error) {
 		}
 	}
 	return string(buf), nil
+}
+
+// QueryCapabilities reports what the machine and this library can do, such as
+// whether a GPU provider is usable and what ComputeAuto would resolve to.
+func QueryCapabilities(libPath string) (Capabilities, error) {
+	lib, err := loadLibrary(libPath)
+	if err != nil {
+		return Capabilities{}, fmt.Errorf("load %s: %w", libPath, err)
+	}
+	var query queryCapsFn
+	if err := bind(lib, "ppocr_query_capabilities", &query); err != nil {
+		return Capabilities{}, err
+	}
+	caps := cCaps{version: capabilitiesVersion, size: uint32(unsafe.Sizeof(cCaps{}))}
+	errBuf := make([]byte, 512)
+	rc := query(&caps, &errBuf[0], int32(len(errBuf)))
+	runtime.KeepAlive(&caps)
+	if rc != 0 {
+		return Capabilities{}, fmt.Errorf("ppocr_query_capabilities rc=%d: %s", rc, cString(errBuf))
+	}
+	return Capabilities{
+		CPUCores:         int(caps.cpuCores),
+		DX12Available:    caps.dx12Available != 0,
+		GPUAvailable:     caps.gpuEPAvailable != 0,
+		ActiveCompute:    Compute(caps.activeCompute),
+		GPUDedicatedVRAM: caps.gpuDedicatedVRAM,
+		GPUName:          cString(caps.gpuName[:]),
+		DMLPresent:       caps.dmlRuntimePresent != 0,
+		DMLVersion:       cString(caps.dmlVersion[:]),
+	}, nil
 }

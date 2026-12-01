@@ -23,6 +23,25 @@ func testPicture(name string) *picture {
 	}
 }
 
+// A tiny profile stays on the CPU whatever the compute setting, since the GPU
+// is slower for it; a larger one follows the setting.
+func TestTinyProfilesStayOnCPU(t *testing.T) {
+	a := newTestApp()
+	a.settings.Compute = "gpu"
+	a.settings.Profile = "v6_tiny"
+	if got := a.effectiveCompute(); got != ocr.ComputeCPU {
+		t.Errorf("tiny with gpu setting: %v, want CPU", got)
+	}
+	a.settings.Profile = "v6_medium"
+	if got := a.effectiveCompute(); got != ocr.ComputeGPU {
+		t.Errorf("medium with gpu setting: %v, want GPU", got)
+	}
+	a.settings.Compute = "auto"
+	if got := a.effectiveCompute(); got != ocr.ComputeAuto {
+		t.Errorf("medium with auto setting: %v, want Auto", got)
+	}
+}
+
 // Recognizing shows the text the engine answered with.
 func TestRecognizeShowsResult(t *testing.T) {
 	a := newTestApp()

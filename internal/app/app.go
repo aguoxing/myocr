@@ -78,6 +78,9 @@ type app struct {
 	libVersion string
 	engineNote string
 	profiles   []string
+	caps       ocr.Capabilities
+	capsErr    string
+	capsReady  bool
 
 	img        *picture
 	imgSource  ui.ImageSource
@@ -295,17 +298,51 @@ func (a *app) modelsRoot() string {
 	return filepath.Join(resourcesDir(), "models")
 }
 
-// refreshEngineInfo lists the model profiles and reads the library version.
+// refreshEngineInfo lists the model profiles, reads the library version, and
+// asks what the machine and library can do.
 func (a *app) refreshEngineInfo() {
 	a.profiles = ocr.Profiles(a.modelsRoot())
 	lib := a.libraryPath()
 	go func() {
-		v, err := ocr.Version(lib)
-		if err != nil {
-			return
-		}
-		a.post(func() { a.libVersion = v })
+		v, verr := ocr.Version(lib)
+		caps, cerr := ocr.QueryCapabilities(lib)
+		a.post(func() {
+			if verr == nil {
+				a.libVersion = v
+			}
+			if cerr == nil {
+				a.caps, a.capsErr, a.capsReady = caps, "", true
+			} else {
+				a.caps, a.capsErr, a.capsReady = ocr.Capabilities{}, cerr.Error(), false
+			}
+		})
 	}()
+}
+
+// parseCompute maps the setting to the library's compute backend.
+func parseCompute(s string) ocr.Compute {
+	switch s {
+	case "cpu":
+		return ocr.ComputeCPU
+	case "gpu":
+		return ocr.ComputeGPU
+	}
+	return ocr.ComputeAuto
+}
+
+// tinyProfile reports a model profile small enough that the GPU runs it
+// slower than the CPU; those stay on the CPU.
+func tinyProfile(profile string) bool {
+	return strings.Contains(strings.ToLower(profile), "tiny")
+}
+
+// effectiveCompute is the backend the engine uses: the setting, except that a
+// tiny profile stays on the CPU however the setting reads.
+func (a *app) effectiveCompute() ocr.Compute {
+	if tinyProfile(a.settings.Profile) {
+		return ocr.ComputeCPU
+	}
+	return parseCompute(a.settings.Compute)
 }
 
 // applyEngineSettings points the engine at the configured library and models.
@@ -336,7 +373,7 @@ func (a *app) applyEngineSettings() {
 }
 
 func (a *app) engineConfig() (ocr.Config, error) {
-	cfg := ocr.Config{Library: a.libraryPath(), Threads: a.settings.Threads}
+	cfg := ocr.Config{Library: a.libraryPath(), Threads: a.settings.Threads, Compute: a.effectiveCompute()}
 	root := a.modelsRoot()
 	det, rec, dict, err := ocr.ProfileDir(root, a.settings.Profile)
 	if err != nil {

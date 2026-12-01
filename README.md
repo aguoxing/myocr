@@ -97,6 +97,16 @@ go tool mygo build -skip-installer
 
 模型来自 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)，遵循其 Apache-2.0 许可。
 
+## GPU 加速（可选）
+
+自带的 `ppocr_capi` 是 CPU 版本，识别完全在本机 CPU 上完成，无需 GPU 或 CUDA。如果自行替换为启用了 DirectML 的 GPU 版本（同目录需放置 1.15 或更新的 `DirectML.dll`），可以在 设置 › OCR 引擎 › 计算方式 中选择：
+
+- 自动：有可用的 GPU 时用 GPU，否则回退到 CPU；
+- CPU：始终用 CPU；
+- GPU：强制用 GPU，不可用时引擎启动失败并显示原因。
+
+设置页会在计算方式下方显示检测到的 GPU 名称，或“没有可用的 GPU”。`v6_tiny` 这类小模型在 GPU 上反而更慢，因此无论选择“自动”还是“GPU”都会固定走 CPU；换成 medium/small 等更大模型才会用到 GPU。预处理模块（文档方向、去扭曲、文本行方向）始终在 CPU 上运行。
+
 ## 配置
 
 - `%APPDATA%\MyOCR\settings.json`：语言、外观、识别参数、托盘与更新设置

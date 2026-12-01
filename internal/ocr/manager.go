@@ -99,6 +99,7 @@ type Config struct {
 	Dict     string
 	Threads  int
 	Modules  Modules
+	Compute  Compute
 }
 
 func (c Config) key() string {
@@ -106,6 +107,7 @@ func (c Config) key() string {
 		c.Library, c.DetModel, c.RecModel, c.Dict,
 		fmt.Sprint(c.Threads),
 		c.Modules.DocOrientation, c.Modules.Unwarp, c.Modules.TextlineOrientation,
+		fmt.Sprint(int32(c.Compute)),
 	}, "\x00")
 }
 
@@ -208,7 +210,7 @@ func (m *Manager) ensure() (*Client, error) {
 		m.fail(err)
 		return nil, err
 	}
-	c, err := OpenWith(cfg.Library, cfg.DetModel, cfg.RecModel, cfg.Dict, cfg.Threads, cfg.Modules)
+	c, err := OpenWith(cfg.Library, cfg.DetModel, cfg.RecModel, cfg.Dict, cfg.Threads, cfg.Modules, cfg.Compute)
 	if err != nil {
 		m.fail(err)
 		return nil, err

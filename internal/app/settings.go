@@ -27,6 +27,8 @@ type Settings struct {
 	// Threads is the engine's intra-op thread count; 0 uses the library's
 	// default.
 	Threads int `json:"threads"`
+	// Compute is the OCR backend: "auto", "cpu" or "gpu".
+	Compute string `json:"compute"`
 	// Optional preprocessing modules.
 	DocOriented      bool `json:"docOriented"`
 	Unwarp           bool `json:"unwarp"`
@@ -56,6 +58,7 @@ func defaultSettings() Settings {
 		Language:    i18n.System,
 		Appearance:  "system",
 		Profile:     "v6_tiny",
+		Compute:     "auto",
 		Layout:      string(layout.Default()),
 		AutoCopy:    true,
 		APIPort:     1224,
@@ -135,6 +138,9 @@ func loadSettings() Settings {
 	}
 	if s.Profile == "" {
 		s.Profile = "v6_tiny"
+	}
+	if s.Compute == "" {
+		s.Compute = "auto"
 	}
 	s.Layout = string(layout.Parse(s.Layout))
 	if s.APIPort == 0 {

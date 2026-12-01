@@ -372,6 +372,31 @@ func (a *app) engineRows(c *ui.Context) {
 	})
 	a.rowDivider(c)
 
+	tiny := tinyProfile(a.settings.Profile)
+	chint, chintColor := a.computeHint()
+	if tiny {
+		chint, chintColor = i18n.T("Tiny models run on the CPU, where they are faster."), a.pal.faint
+	}
+	a.settingRowTint(c, i18n.T("Compute"), chint, chintColor, func() {
+		codes := []string{"auto", "cpu", "gpu"}
+		labels := []string{i18n.T("Auto"), "CPU", i18n.T("GPU")}
+		at := 0
+		for i, code := range codes {
+			if a.settings.Compute == code {
+				at = i
+			}
+		}
+		if tiny {
+			at = 1 // shown as CPU, which is what runs
+		}
+		seg := ui.Segmented(c.Key("set-compute"), &at, labels...)
+		seg.Disabled(tiny)
+		if seg.Changed() && !tiny {
+			a.setCompute(codes[at])
+		}
+	})
+	a.rowDivider(c)
+
 	a.settingRow(c, i18n.T("Threads"), "", func() {
 		values := []int{0, 1, 2, 4, 8, 12, 16}
 		labels := make([]string, len(values))
@@ -598,4 +623,31 @@ func (a *app) engineChanged() {
 func (a *app) reloadEngine() {
 	a.engineChanged()
 	a.showToastIn(a.prefs, i18n.T("Reloading the engine…"))
+}
+
+// computeHint tells what the machine can do for the compute setting: the GPU
+// found, or that only the CPU is available.
+func (a *app) computeHint() (string, ui.Color) {
+	if a.capsErr != "" {
+		return i18n.T("GPU status unknown"), a.pal.faint
+	}
+	if !a.capsReady {
+		return "", a.pal.faint
+	}
+	if !a.caps.GPUAvailable {
+		return i18n.T("No usable GPU; runs on CPU."), a.pal.faint
+	}
+	name := a.caps.GPUName
+	if name == "" {
+		return i18n.T("GPU available"), a.pal.success
+	}
+	return i18n.Tf("GPU: %s", name), a.pal.success
+}
+
+func (a *app) setCompute(code string) {
+	if code == a.settings.Compute {
+		return
+	}
+	a.settings.Compute = code
+	a.engineChanged()
 }
