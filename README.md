@@ -44,6 +44,90 @@ go build -o build/MyOCR.exe .
 go test ./...
 ```
 
+## HTTP 接口
+
+在 设置 › HTTP 接口 中打开“启用 HTTP 接口”后，应用会在 `127.0.0.1` 上启动仅限本机访问的 HTTP 服务（默认端口 `1224`，修改端口后点“应用”生效）。接口形状与 [Umi-OCR](https://github.com/hiroi-sora/Umi-OCR) 的 HTTP API 一致。
+
+### `POST /api/ocr`
+
+请求体为 JSON：
+
+```json
+{
+  "base64": "...",
+  "options": { "format": "text", "layout": "multi_para" }
+}
+```
+
+- `base64`：图片的 Base64，可带 `data:image/png;base64,` 前缀；请求体上限 64 MB。
+- `format`：`text`（默认，按排版拼接的纯文本）或 `json`（逐行结果）。
+- `layout`：省略时使用设置页当前的排版方式，可选值见下方表格。
+
+`format` 为 `json` 时，`data` 是行数组，每行包含：
+
+```json
+{ "text": "识别文字", "score": 0.98, "box": [x, y, w, h] }
+```
+
+### `GET /api/ocr/get_options`
+
+返回可用的 `format`、`layout` 列表和当前排版（`layout_current`）。
+
+### 返回格式与错误码
+
+所有响应都是 JSON（UTF-8）：
+
+```json
+{ "code": 100, "data": "...", "time": 0.123 }
+```
+
+`time` 为识别耗时（秒）。除请求方法错误返回 HTTP 405 外，业务错误也返回 HTTP 200，靠 `code` 区分：
+
+| code | 含义 |
+| --- | --- |
+| 100 | 成功 |
+| 800 | 缺少 `base64` |
+| 801 | Base64 或图片解码失败 |
+| 802 | 识别失败 |
+| 803 | 参数错误（请求体不是 JSON、未知 `format`/`layout`、超过 64 MB） |
+
+### 排版取值
+
+| `layout` | 设置页中的名称 |
+| --- | --- |
+| `multi_para` | 多栏-按自然段换行（默认） |
+| `multi_line` | 多栏-按行换行 |
+| `multi_none` | 多栏-连续 |
+| `single_para` | 单栏-按自然段换行 |
+| `single_line` | 单栏-按行换行 |
+| `single_none` | 单栏-连续 |
+| `single_code` | 单栏-代码 |
+| `none` | 不做处理 |
+
+### 示例
+
+```sh
+# 纯文本
+curl -s http://127.0.0.1:1224/api/ocr \
+  -H "Content-Type: application/json" \
+  -d "{\"base64\":\"$(base64 -w0 sample.png)\",\"options\":{\"format\":\"text\"}}"
+
+# 逐行 JSON（含置信度与坐标）
+curl -s http://127.0.0.1:1224/api/ocr \
+  -H "Content-Type: application/json" \
+  -d "{\"base64\":\"$(base64 -w0 sample.png)\",\"options\":{\"format\":\"json\",\"layout\":\"multi_line\"}}"
+
+# 查询可用选项
+curl -s http://127.0.0.1:1224/api/ocr/get_options
+```
+
+PowerShell：
+
+```powershell
+$body = @{ base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("sample.png")); options = @{ format = "text" } } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:1224/api/ocr -ContentType application/json -Body $body
+```
+
 ## 打包发布
 
 版本号在 `mygo.config.ts` 中维护，用 mygo 工具链打包：

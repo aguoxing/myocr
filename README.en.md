@@ -44,6 +44,90 @@ Tests:
 go test ./...
 ```
 
+## HTTP API
+
+Turn on **Serve the HTTP API** in Settings › HTTP API and the app serves OCR on `127.0.0.1` only (port `1224` by default; change the port and click **Apply**). The endpoints follow [Umi-OCR](https://github.com/hiroi-sora/Umi-OCR)'s HTTP API.
+
+### `POST /api/ocr`
+
+The request body is JSON:
+
+```json
+{
+  "base64": "...",
+  "options": { "format": "text", "layout": "multi_para" }
+}
+```
+
+- `base64`: the image, optionally with a `data:image/png;base64,` prefix. The body is capped at 64 MB.
+- `format`: `text` (default; plain text joined by the layout) or `json` (per-line results).
+- `layout`: omit it to use the layout chosen in Settings; see the table below.
+
+With `format: "json"`, `data` is an array of lines:
+
+```json
+{ "text": "recognized text", "score": 0.98, "box": [x, y, w, h] }
+```
+
+### `GET /api/ocr/get_options`
+
+Returns the available `format` and `layout` values plus the current one (`layout_current`).
+
+### Responses and error codes
+
+Every response is JSON (UTF-8):
+
+```json
+{ "code": 100, "data": "...", "time": 0.123 }
+```
+
+`time` is the recognition time in seconds. Except for a wrong HTTP method (405), errors also return HTTP 200 and are told apart by `code`:
+
+| code | Meaning |
+| --- | --- |
+| 100 | Success |
+| 800 | `base64` is missing |
+| 801 | Base64 or image decoding failed |
+| 802 | Recognition failed |
+| 803 | Bad request (body is not JSON, unknown `format`/`layout`, or over 64 MB) |
+
+### Layout values
+
+| `layout` | Name in Settings |
+| --- | --- |
+| `multi_para` | Multi-column, paragraphs (default) |
+| `multi_line` | Multi-column, lines |
+| `multi_none` | Multi-column, continuous |
+| `single_para` | Single column, paragraphs |
+| `single_line` | Single column, lines |
+| `single_none` | Single column, continuous |
+| `single_code` | Single column, code |
+| `none` | No layout |
+
+### Examples
+
+```sh
+# Plain text
+curl -s http://127.0.0.1:1224/api/ocr \
+  -H "Content-Type: application/json" \
+  -d "{\"base64\":\"$(base64 -w0 sample.png)\",\"options\":{\"format\":\"text\"}}"
+
+# Per-line JSON with scores and boxes
+curl -s http://127.0.0.1:1224/api/ocr \
+  -H "Content-Type: application/json" \
+  -d "{\"base64\":\"$(base64 -w0 sample.png)\",\"options\":{\"format\":\"json\",\"layout\":\"multi_line\"}}"
+
+# What the server accepts
+curl -s http://127.0.0.1:1224/api/ocr/get_options
+```
+
+PowerShell:
+
+```powershell
+$body = @{ base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("sample.png")); options = @{ format = "text" } } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:1224/api/ocr -ContentType application/json -Body $body
+```
+
 ## Building a release
 
 The version lives in `mygo.config.ts`; package with the mygo toolchain:
