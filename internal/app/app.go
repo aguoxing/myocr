@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"myocr/internal/api"
@@ -248,6 +249,7 @@ func (a *app) post(fn func()) {
 func (a *app) redraw() {
 	for _, w := range []*mygo.Window{a.win, a.prefs, a.about} {
 		if w != nil && !w.IsDestroyed() {
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			w.Invalidate()
 		}
 	}
@@ -268,7 +270,8 @@ func (a *app) showToastIn(win *mygo.Window, message string) {
 }
 
 // flushToast draws the window's pending toast, if it is this window's.
-func (a *app) flushToast(c *ui.Context, win *mygo.Window) {
+func (a *app) flushToast(win *mygo.Window) {
+	c := ui.Current()
 	if a.toast == "" || a.toastWin != win {
 		return
 	}
@@ -484,7 +487,7 @@ func (a *app) stopAPI() {
 }
 
 // engineLabel is the engine status in the listener's language.
-func (a *app) engineLabel() (string, ui.Color) {
+func (a *app) engineLabel() (string, style.Color) {
 	st := a.eng.Status()
 	switch st.State {
 	case ocr.Loading:

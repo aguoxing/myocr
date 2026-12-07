@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"myocr/internal/capture"
@@ -105,16 +106,20 @@ func (a *app) openShot(img *capture.Image, png []byte, disp mygo.Display, restor
 
 // shotView picks the screenshot's region: drag to select, Esc or the
 // secondary button to give up.
-func (a *app) shotView(c *ui.Context) {
+func (a *app) shotView() {
+	c := ui.Current()
 	o := a.shot
 	if o == nil {
 		return
 	}
-	el := ui.Box(c.Key("shot")).Fill().Cursor(ui.CursorCrosshair)
+	el := ui.Box().Key("shot").Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(style.CursorCrosshair))
 	el.DrawOver(func(p *ui.Painter, r ui.Rect) { a.drawShot(p, o, r) })
 
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	pressed := el.Pressed()
+	// TODO(mygo 1.0): PressedButton is gone: read Button of .OnPointer's ui.PointerEvent
 	button, hasButton := el.PressedButton()
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	x, y, over := el.PointerPosition()
 
 	if c.KeyDown(ui.KeyEscape) {
@@ -126,10 +131,11 @@ func (a *app) shotView(c *ui.Context) {
 		return
 	}
 	if !o.dragging {
-		if el.PressedInside() {
+		// TODO(mygo 1.0): this handler changes o.x0, o.y0, o.x1, o.y1, o.dragging, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		el.OnPressInside(func() {
 			o.x0, o.y0, o.x1, o.y1 = x, y, x, y
 			o.dragging = true
-		}
+		})
 		return
 	}
 	if over {
@@ -198,7 +204,7 @@ func (o *shot) pixelRect(sel ui.Rect) capture.Rect {
 func (a *app) drawShot(p *ui.Painter, o *shot, r ui.Rect) {
 	o.rect = r
 	p.Image(o.src, r, ui.Cover)
-	dim := ui.RGBA(0, 0, 0, 0.45)
+	dim := style.RGBA(0, 0, 0, 0.45)
 	sel, ok := o.selection(r)
 	if !o.dragging || !ok {
 		p.Fill(r, dim, 0)
@@ -207,12 +213,12 @@ func (a *app) drawShot(p *ui.Painter, o *shot, r ui.Rect) {
 		}
 		return
 	}
-	white := ui.RGBA(255, 255, 255, 0.95)
+	white := style.RGBA(255, 255, 255, 0.95)
 	p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: sel.Y - r.Y}, dim, 0)
 	p.Fill(ui.Rect{X: r.X, Y: sel.Y + sel.H, W: r.W, H: r.Y + r.H - (sel.Y + sel.H)}, dim, 0)
 	p.Fill(ui.Rect{X: r.X, Y: sel.Y, W: sel.X - r.X, H: sel.H}, dim, 0)
 	p.Fill(ui.Rect{X: sel.X + sel.W, Y: sel.Y, W: r.X + r.W - (sel.X + sel.W), H: sel.H}, dim, 0)
-	accent := ui.Hex("#2dd4bf")
+	accent := style.Hex("#2dd4bf")
 	p.Line(sel.X, sel.Y, sel.X+sel.W, sel.Y, 1.5, accent)
 	p.Line(sel.X+sel.W, sel.Y, sel.X+sel.W, sel.Y+sel.H, 1.5, accent)
 	p.Line(sel.X+sel.W, sel.Y+sel.H, sel.X, sel.Y+sel.H, 1.5, accent)
@@ -225,7 +231,7 @@ func (a *app) drawShot(p *ui.Painter, o *shot, r ui.Rect) {
 	if y < r.Y {
 		y = sel.Y + sel.H + 6
 	}
-	p.Fill(ui.Rect{X: sel.X, Y: y, W: w, H: 20}, ui.RGBA(0, 0, 0, 0.65), 4)
+	p.Fill(ui.Rect{X: sel.X, Y: y, W: w, H: 20}, style.RGBA(0, 0, 0, 0.65), 4)
 	p.Text(sel.X+8, y+2, label, 12, white)
 }
 
@@ -234,8 +240,8 @@ func shotHint(p *ui.Painter, r ui.Rect) {
 	w := shotTextWidth(msg) + 28
 	x := r.X + (r.W-w)/2
 	y := r.Y + 36
-	p.Fill(ui.Rect{X: x, Y: y, W: w, H: 32}, ui.RGBA(0, 0, 0, 0.62), 8)
-	p.Text(x+14, y+7, msg, 13, ui.RGBA(255, 255, 255, 0.92))
+	p.Fill(ui.Rect{X: x, Y: y, W: w, H: 32}, style.RGBA(0, 0, 0, 0.62), 8)
+	p.Text(x+14, y+7, msg, 13, style.RGBA(255, 255, 255, 0.92))
 }
 
 // shotTextWidth estimates a text's width at 12 to 13 pixels.

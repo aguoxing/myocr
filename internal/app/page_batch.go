@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"myocr/internal/i18n"
@@ -134,25 +135,29 @@ func (a *app) exportBatch(kind string) {
 	a.saveText("ocr-batch"+ext, text)
 }
 
-func (a *app) batchView(c *ui.Context) {
-	ui.SplitPercent(c, &a.batchSplit, func() {
-		ui.Column(c).Fill().Padding(14, 16, 14, 14).Gap(10).Children(func() {
-			a.batchToolbar(c)
-			a.batchList(c)
+func (a *app) batchView() {
+	// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep a.batchSplit in a *ui.Signal and pass it
+	ui.SplitPercent(&a.batchSplit, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, 16, 14, 14), s.Gap(10)).Children(func() {
+			a.batchToolbar()
+			a.batchList()
 		})
 	}, func() {
-		ui.Column(c).Fill().Background(a.pal.inner).Padding(14, 14, 14, 12).Gap(10).
+		// TODO(mygo 1.0): .Background(a.pal.inner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(a.pal.inner), s.Padding(14, 14, 14, 12), s.Gap(10)).
 			Children(func() {
 				if item := a.selectedBatch(); item != nil {
-					a.batchDetail(c, item)
+					a.batchDetail(item)
 					return
 				}
-				ui.Column(c).Grow(1).Center().Gap(6).Children(func() {
-					ui.Icon(c, iconLayers).Size(30, 30).TextColor(a.pal.faint)
-					ui.Text(c, i18n.T("Select an image.")).FontSize(12).TextColor(a.pal.faint)
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(iconLayers).Size(30, 30).Style(s.TextColor(a.pal.faint))
+					// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(i18n.T("Select an image.")).Style(s.FontSize(12), s.TextColor(a.pal.faint))
 				})
 			})
-	}).Fill()
+	}).Style(s.Width(s.Fill), s.Height(s.Fill))
 }
 
 func (a *app) selectedBatch() *batchItem {
@@ -162,65 +167,72 @@ func (a *app) selectedBatch() *batchItem {
 	return a.batch[a.batchSel]
 }
 
-func (a *app) batchToolbar(c *ui.Context) {
-	ui.Row(c).Height(34).Gap(8).Children(func() {
-		ui.PrimaryButton(c, i18n.T("Add Images…")).OnClick(a.addImagesDialog).Disabled(a.batchBusy)
-		run := ui.PrimaryButton(c, i18n.T("Recognize All")).OnClick(a.runBatch)
+func (a *app) batchToolbar() {
+	ui.Row().Style(s.Height(34), s.Gap(8)).Children(func() {
+		ui.PrimaryButton(i18n.T("Add Images…")).OnClick(a.addImagesDialog).Disabled(a.batchBusy)
+		run := ui.PrimaryButton(i18n.T("Recognize All")).OnClick(a.runBatch)
 		run.Disabled(len(a.batch) == 0 || a.batchBusy)
-		ui.Button(c, i18n.T("Copy All")).OnClick(a.copyBatch).Disabled(a.doneCount() == 0)
-		ui.Button(c, "TXT").OnClick(func() { a.exportBatch("txt") }).Disabled(a.doneCount() == 0)
-		ui.Button(c, "MD").OnClick(func() { a.exportBatch("md") }).Disabled(a.doneCount() == 0)
-		ui.Box(c).Grow(1)
-		ui.Text(c, i18n.Tf("%d of %d done", a.doneCount(), len(a.batch))).
-			FontSize(11).TextColor(a.pal.faint)
+		ui.Button(i18n.T("Copy All")).OnClick(a.copyBatch).Disabled(a.doneCount() == 0)
+		ui.Button("TXT").OnClick(func() { a.exportBatch("txt") }).Disabled(a.doneCount() == 0)
+		ui.Button("MD").OnClick(func() { a.exportBatch("md") }).Disabled(a.doneCount() == 0)
+		ui.Box().Style(s.Grow(1))
+		// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.Tf("%d of %d done", a.doneCount(), len(a.batch))).
+			Style(s.FontSize(11), s.TextColor(a.pal.faint))
 		if len(a.batch) > 0 {
-			iconButton(c, a.pal, iconTrash, 15, i18n.T("Clear"), a.clearBatch)
+			iconButton(a.pal, iconTrash, 15, i18n.T("Clear"), a.clearBatch)
 		}
 	})
 
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.batch) == 0 {
-		ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
-			ui.Icon(c, iconLayers).Size(44, 44).TextColor(a.pal.faint)
-			ui.Text(c, i18n.T("Add images to recognize them in a row.")).
-				FontSize(13).TextColor(a.pal.muted)
-			ui.Text(c, i18n.T("Drop images on the window, or use Add Images.")).
-				FontSize(11).TextColor(a.pal.faint)
+		ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(iconLayers).Size(44, 44).Style(s.TextColor(a.pal.faint))
+			// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("Add images to recognize them in a row.")).
+				Style(s.FontSize(13), s.TextColor(a.pal.muted))
+			// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("Drop images on the window, or use Add Images.")).
+				Style(s.FontSize(11), s.TextColor(a.pal.faint))
 		})
 		return
 	}
 }
 
-func (a *app) batchList(c *ui.Context) {
+func (a *app) batchList() {
 	if len(a.batch) == 0 {
 		return
 	}
-	ui.Scroll(c.Key("batch-list")).Grow(1).Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
+	ui.ScrollView().Key("batch-list").Style(s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Gap(2)).Children(func() {
 			for i, it := range a.batch {
-				a.batchRow(c, i, it)
+				a.batchRow(i, it)
 			}
 		})
 	})
 }
 
-func (a *app) batchRow(c *ui.Context, i int, it *batchItem) {
-	row := ui.Row(c.Key(fmt.Sprintf("batch-%d-%s", i, it.name))).Height(56).
-		Padding(6, 8).Gap(10).Radius(8)
-	bg := ui.Transparent
+func (a *app) batchRow(i int, it *batchItem) {
+	row := ui.Row().Key(fmt.Sprintf("batch-%d-%s", i, it.name)).Style(s.Height(56), s.Padding(6, 8), s.Gap(10), s.Radius(8))
+	bg := s.Transparent
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if i == a.batchSel {
 		bg = a.pal.accent.Alpha(0.12)
 	} else if row.Hovered() {
 		bg = a.pal.hover
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	row.Background(bg)
 	row.OnClick(func() {
 		a.batchSel = i
 		a.redraw()
 	})
 	row.Children(func() {
-		ui.Image(c, it.src).Size(44, 44).Fit(ui.Contain).Radius(6)
-		ui.Column(c).Grow(1).Gap(3).Children(func() {
-			ui.Text(c, it.name).FontSize(12).TextColor(a.pal.text).SingleLine()
+		ui.Image(it.src).Fit(ui.Contain).Size(44, 44).Style(s.Radius(6))
+		ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(a.pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(it.name).Style(s.FontSize(12), s.TextColor(a.pal.text), s.SingleLine(true))
 			status, color := i18n.T("Pending"), a.pal.faint
 			switch {
 			case it.err != "":
@@ -231,32 +243,38 @@ func (a *app) batchRow(c *ui.Context, i int, it *batchItem) {
 			case a.batchBusy:
 				status = i18n.T("Waiting…")
 			}
-			ui.Text(c, status).FontSize(10).TextColor(color).SingleLine()
+			// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(status).Style(s.FontSize(10), s.TextColor(color), s.SingleLine(true))
 		})
-		iconButton(c, a.pal, iconX, 12, i18n.Tf("Remove %s", it.name), func() {
+		iconButton(a.pal, iconX, 12, i18n.Tf("Remove %s", it.name), func() {
 			a.removeBatch(i)
 		})
 	})
 }
 
-func (a *app) batchDetail(c *ui.Context, it *batchItem) {
-	ui.Row(c).Height(30).Gap(8).Children(func() {
-		ui.Text(c, it.name).FontSize(12).FontWeight(600).TextColor(a.pal.text).
-			Grow(1).SingleLine()
-		copyBtn := ui.Button(c, i18n.T("Copy")).OnClick(func() { a.copyText(it.text) })
+func (a *app) batchDetail(it *batchItem) {
+	ui.Row().Style(s.Height(30), s.Gap(8)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(a.pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(it.name).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(a.pal.text), s.Grow(1), s.SingleLine(true))
+		copyBtn := ui.Button(i18n.T("Copy")).OnClick(func() { a.copyText(it.text) })
 		copyBtn.Disabled(it.text == "")
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if it.err != "" {
-		ui.Text(c, it.err).FontSize(12).TextColor(a.pal.danger)
+		// TODO(mygo 1.0): .TextColor(a.pal.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(it.err).Style(s.FontSize(12), s.TextColor(a.pal.danger))
 		return
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if it.text == "" {
 		message := i18n.T("Not recognized yet.")
 		if a.batchBusy {
 			message = i18n.T("Recognizing…")
 		}
-		ui.Text(c, message).FontSize(12).TextColor(a.pal.faint)
+		// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(message).Style(s.FontSize(12), s.TextColor(a.pal.faint))
 		return
 	}
-	ui.TextArea(c.Key("batch-text"), &it.text).ReadOnly(true).Grow(1)
+	// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep it.text in a *ui.Signal and pass it
+	ui.TextArea(&it.text).Key("batch-text").ReadOnly(true).Style(s.Grow(1))
 }

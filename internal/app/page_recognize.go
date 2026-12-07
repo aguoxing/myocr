@@ -3,56 +3,68 @@ package app
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"myocr/internal/capture"
 	"myocr/internal/i18n"
 )
 
-func (a *app) recognizeView(c *ui.Context) {
-	ui.SplitPercent(c, &a.split, func() {
-		ui.Column(c).Fill().Padding(14, 16, 14, 14).Gap(10).Children(func() {
-			a.previewPane(c)
+func (a *app) recognizeView() {
+	// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep a.split in a *ui.Signal and pass it
+	ui.SplitPercent(&a.split, func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(14, 16, 14, 14), style.Gap(10)).Children(func() {
+			a.previewPane()
 		})
 	}, func() {
-		ui.Column(c).Fill().Background(a.pal.inner).Padding(14, 14, 14, 12).Gap(10).
+		// TODO(mygo 1.0): .Background(a.pal.inner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(a.pal.inner), style.Padding(14, 14, 14, 12), style.Gap(10)).
 			Children(func() {
-				a.resultPane(c)
+				a.resultPane()
 			})
-	}).Fill()
+	}).Style(style.Width(style.Fill), style.Height(style.Fill))
 }
 
-func (a *app) previewPane(c *ui.Context) {
-	ui.Row(c).Height(34).Gap(8).Children(func() {
-		ui.PrimaryButton(c, i18n.T("Open Image…")).OnClick(a.openImageDialog)
-		ui.Button(c, i18n.T("Paste Image")).OnClick(a.pasteImage)
+func (a *app) previewPane() {
+	ui.Row().Style(style.Height(34), style.Gap(8)).Children(func() {
+		ui.PrimaryButton(i18n.T("Open Image…")).OnClick(a.openImageDialog)
+		ui.Button(i18n.T("Paste Image")).OnClick(a.pasteImage)
 		if capture.Supported() {
-			ui.Button(c, i18n.T("Screenshot")).OnClick(a.screenshotOCR)
+			ui.Button(i18n.T("Screenshot")).OnClick(a.screenshotOCR)
 		}
 		if a.img != nil {
-			iconButton(c, a.pal, iconTrash, 15, i18n.T("Clear"), a.clearPreview)
+			iconButton(a.pal, iconTrash, 15, i18n.T("Clear"), a.clearPreview)
 		}
-		ui.Box(c).Grow(1)
+		ui.Box().Style(style.Grow(1))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.img != nil {
-			ui.Text(c, fmt.Sprintf("%s · %d × %d", a.img.name, a.img.img.Width, a.img.img.Height)).
-				FontSize(11).TextColor(a.pal.faint).MaxWidth(360).SingleLine()
+			// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf("%s · %d × %d", a.img.name, a.img.img.Width, a.img.img.Height).
+				Style(style.FontSize(11), style.TextColor(a.pal.faint), style.MaxWidth(360), style.SingleLine(true))
 		}
-		b := ui.PrimaryButton(c, i18n.T("Recognize")).OnClick(a.recognize)
+		b := ui.PrimaryButton(i18n.T("Recognize")).OnClick(a.recognize)
 		b.Disabled(a.img == nil || a.busy)
 	})
 
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.errText != "" {
-		ui.Text(c, a.errText).FontSize(12).TextColor(a.pal.danger).SingleLine()
+		// TODO(mygo 1.0): .TextColor(a.pal.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(a.errText).Style(style.FontSize(12), style.TextColor(a.pal.danger), style.SingleLine(true))
 	}
 
-	card := ui.Box(c.Key("preview")).Grow(1).Background(a.pal.card).Radius(10)
+	// TODO(mygo 1.0): .Background(a.pal.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	card := ui.Box().Key("preview").Style(style.Grow(1), style.Background(a.pal.card), style.Radius(10))
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.img == nil {
 		card.Children(func() {
-			ui.Column(c).Fill().Center().Gap(8).Children(func() {
-				ui.Icon(c, iconImage).Size(44, 44).TextColor(a.pal.faint)
-				ui.Text(c, i18n.T("Drop an image here, or open one.")).
-					FontSize(13).TextColor(a.pal.muted)
-				ui.Text(c, i18n.T("PNG, JPEG, BMP, GIF or WebP")).FontSize(11).TextColor(a.pal.faint)
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(8)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(iconImage).Size(44, 44).Style(style.TextColor(a.pal.faint))
+				// TODO(mygo 1.0): .TextColor(a.pal.muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("Drop an image here, or open one.")).
+					Style(style.FontSize(13), style.TextColor(a.pal.muted))
+				// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("PNG, JPEG, BMP, GIF or WebP")).Style(style.FontSize(11), style.TextColor(a.pal.faint))
 			})
 		})
 		return
@@ -62,18 +74,22 @@ func (a *app) previewPane(c *ui.Context) {
 	// not: drag pans the zoomed image, and a double click toggles fit and
 	// actual size.
 	canPan := a.zoom > 0 && a.fitScale > 0 && a.zoom > a.fitScale
-	cursor := ui.CursorDefault
+	cursor := style.CursorDefault
 	if canPan {
-		cursor = ui.CursorGrab
+		cursor = style.CursorGrab
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if card.Pressed() {
-			cursor = ui.CursorGrabbing
+			cursor = style.CursorGrabbing
 		}
 	}
+	// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 	card.Cursor(cursor)
+	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 	if dx, dy, ok := card.Dragged(); ok && canPan {
 		a.panX += dx
 		a.panY += dy
 	}
+	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 	if card.DoubleClicked() {
 		if a.zoom == 0 {
 			a.zoom = 1
@@ -83,16 +99,16 @@ func (a *app) previewPane(c *ui.Context) {
 		a.redraw()
 	}
 	card.Children(func() {
-		inner := ui.Box(c).Grow(1)
+		inner := ui.Box().Style(style.Grow(1))
 		inner.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			p.Clip(r, 10, func() { a.drawPreview(p, r) })
 		})
 	})
-	a.zoomPill(c, card)
+	a.zoomPill(card)
 }
 
 // zoomPill floats the Umi-ish zoom controls over the top of the image.
-func (a *app) zoomPill(c *ui.Context, card ui.Element) {
+func (a *app) zoomPill(card ui.Element) {
 	percent := "—"
 	if a.fitScale > 0 {
 		s := a.zoom
@@ -101,26 +117,31 @@ func (a *app) zoomPill(c *ui.Context, card ui.Element) {
 		}
 		percent = fmt.Sprintf("%.0f%%", s*100)
 	}
-	ui.Overlay(c, func() {
-		pill := ui.Row(c).AttachTo(card, ui.AnchorTop, ui.AnchorTop).Margin(10, 0, 0, 0).
-			Height(32).Padding(3).Gap(2).Radius(999).Background(a.pal.card).
-			Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.18))
+	ui.Overlay(func() {
+		// TODO(mygo 1.0): .Background(a.pal.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
+		pill := ui.Row().AttachTo(card, style.AnchorTop, style.AnchorTop).Style(style.Margin(10, 0, 0, 0), style.Height(32), style.Padding(3), style.Gap(2), style.Radius(999), style.Background(a.pal.card), style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: style.RGBA(0, 0, 0, 0.18)}))
 		pill.Children(func() {
-			iconButton(c, a.pal, iconZoomOut, 14, i18n.T("Zoom Out"), a.zoomOut)
-			pct := ui.ButtonBase(c).Height(26).PaddingX(7).Radius(999).
+			iconButton(a.pal, iconZoomOut, 14, i18n.T("Zoom Out"), a.zoomOut)
+			pct := ui.ButtonBase().Style(style.Height(26), style.Padding(0, 7, 0, 7), style.Radius(999)).
 				Label(i18n.Tf("Zoom: %s", percent)).
 				Tooltip(i18n.T("Fit to window"))
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if pct.Hovered() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				pct.Background(a.pal.hover)
 			}
+			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			if pct.Pressed() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				pct.Background(a.pal.press)
 			}
 			pct.Children(func() {
-				ui.Text(c, percent).FontSize(11).TextColor(a.pal.text)
+				// TODO(mygo 1.0): .TextColor(a.pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(percent).Style(style.FontSize(11), style.TextColor(a.pal.text))
 			})
 			pct.OnClick(a.zoomFit)
-			iconButton(c, a.pal, iconZoomIn, 14, i18n.T("Zoom In"), a.zoomIn)
+			iconButton(a.pal, iconZoomIn, 14, i18n.T("Zoom In"), a.zoomIn)
 		})
 	})
 }
@@ -238,63 +259,75 @@ func (a *app) clearPreview() {
 	a.redraw()
 }
 
-func (a *app) resultPane(c *ui.Context) {
-	ui.Row(c).Height(30).Gap(8).Children(func() {
+func (a *app) resultPane() {
+	ui.Row().Style(style.Height(30), style.Gap(8)).Children(func() {
 		title := i18n.T("Results")
 		if a.result != nil {
 			title = i18n.Tf("%d lines", len(a.result.Lines))
 		}
-		ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(a.pal.text).SingleLine()
+		// TODO(mygo 1.0): .TextColor(a.pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(title).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(a.pal.text), style.SingleLine(true))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.result != nil {
-			ui.Text(c, formatMS(a.result.Timing.TotalMS)).
-				FontSize(11).TextColor(a.pal.faint)
+			// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(formatMS(a.result.Timing.TotalMS)).
+				Style(style.FontSize(11), style.TextColor(a.pal.faint))
 		}
-		ui.Box(c).Grow(1)
-		copyBtn := ui.Button(c, i18n.T("Copy")).OnClick(a.copyResultText)
+		ui.Box().Style(style.Grow(1))
+		copyBtn := ui.Button(i18n.T("Copy")).OnClick(a.copyResultText)
 		copyBtn.Disabled(a.resultText == "")
-		ui.Button(c, "TXT").OnClick(func() { a.exportResult("txt") }).Disabled(a.result == nil)
-		ui.Button(c, "MD").OnClick(func() { a.exportResult("md") }).Disabled(a.result == nil)
-		ui.Button(c, "JSON").OnClick(func() { a.exportResult("json") }).Disabled(a.result == nil)
+		ui.Button("TXT").OnClick(func() { a.exportResult("txt") }).Disabled(a.result == nil)
+		ui.Button("MD").OnClick(func() { a.exportResult("md") }).Disabled(a.result == nil)
+		ui.Button("JSON").OnClick(func() { a.exportResult("json") }).Disabled(a.result == nil)
 	})
 
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.result == nil {
-		ui.Column(c).Grow(1).Center().Gap(6).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(6)).Children(func() {
 			message := i18n.T("Open an image to recognize its text.")
 			if a.busy {
 				message = i18n.T("Recognizing…")
 			}
-			ui.Text(c, message).FontSize(12).TextColor(a.pal.faint)
+			// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(message).Style(style.FontSize(12), style.TextColor(a.pal.faint))
 		})
 		return
 	}
 
-	ui.Segmented(c.Key("result-tab"), &a.resultTab, i18n.T("Lines"), i18n.T("Text"))
+	// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep a.resultTab in a *ui.Signal and pass it
+	ui.Segmented(&a.resultTab, i18n.T("Lines"), i18n.T("Text")).Key("result-tab")
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.resultTab == 1 {
-		ui.TextArea(c.Key("result-text"), &a.resultText).ReadOnly(true).Grow(1)
+		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep a.resultText in a *ui.Signal and pass it
+		ui.TextArea(&a.resultText).Key("result-text").ReadOnly(true).Style(style.Grow(1))
 		return
 	}
 
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(a.result.Lines) == 0 {
-		ui.Text(c, i18n.T("No text found.")).FontSize(12).TextColor(a.pal.faint).Padding(4, 0, 0, 0)
+		// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("No text found.")).Style(style.FontSize(12), style.TextColor(a.pal.faint), style.Padding(4, 0, 0, 0))
 		return
 	}
-	ui.Scroll(c.Key("result-lines")).Grow(1).Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
+	ui.ScrollView().Key("result-lines").Style(style.Grow(1)).Children(func() {
+		ui.Column().Style(style.Gap(2)).Children(func() {
 			for i, line := range a.result.Lines {
-				a.resultRow(c, i, line.Text, line.Score)
+				a.resultRow(i, line.Text, line.Score)
 			}
 		})
 	})
 }
 
-func (a *app) resultRow(c *ui.Context, i int, text string, score float64) {
-	row := ui.Row(c.Key(fmt.Sprintf("line-%d", i))).Padding(6, 8).Gap(8).Radius(6)
-	bg := ui.Transparent
+func (a *app) resultRow(i int, text string, score float64) {
+	row := ui.Row().Key(fmt.Sprintf("line-%d", i)).Style(style.Padding(6, 8), style.Gap(8), style.Radius(6))
+	bg := style.Transparent
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if i == a.selected {
 		bg = a.pal.accent.Alpha(0.14)
 	} else if row.Hovered() {
 		bg = a.pal.hover
 	}
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 	row.Background(bg)
 	row.OnClick(func() {
 		if a.selected == i {
@@ -305,9 +338,12 @@ func (a *app) resultRow(c *ui.Context, i int, text string, score float64) {
 		a.redraw()
 	})
 	row.Children(func() {
-		ui.Text(c, fmt.Sprint(i+1)).FontSize(10).Width(22).TextColor(a.pal.faint)
-		ui.Text(c, text).FontSize(12).TextColor(a.pal.text).Grow(1).SingleLine()
-		ui.Text(c, fmt.Sprintf("%.0f%%", score*100)).FontSize(10).TextColor(a.pal.faint)
+		// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(fmt.Sprint(i+1)).Style(style.FontSize(10), style.Width(22), style.TextColor(a.pal.faint))
+		// TODO(mygo 1.0): .TextColor(a.pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(text).Style(style.FontSize(12), style.TextColor(a.pal.text), style.Grow(1), style.SingleLine(true))
+		// TODO(mygo 1.0): .TextColor(a.pal.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf("%.0f%%", score*100).Style(style.FontSize(10), style.TextColor(a.pal.faint))
 	})
 }
 
