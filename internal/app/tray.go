@@ -79,26 +79,27 @@ func (a *app) syncTray() {
 
 func (a *app) setTray(on bool) {
 	a.settings.Tray = on
+	a.sigTray.Set(on)
 	if !on {
 		a.settings.CloseToTray = false
+		a.sigCloseToTray.Set(false)
 	}
 	a.saveSettings()
 	a.syncTray()
-	a.redraw()
 }
 
 func (a *app) setCloseToTray(on bool) {
 	a.settings.CloseToTray = on
+	a.sigCloseToTray.Set(on)
 	a.saveSettings()
-	a.redraw()
 }
 
 func (a *app) setLogin(on bool) {
 	a.settings.Login = on
 	if err := mygo.App.SetOpenAtLogin(on); err != nil {
 		a.settings.Login = !on
+		a.sigLogin.Set(!on)
 		a.showToastIn(a.prefs, i18n.Tf("Could not change the login item: %s", err.Error()))
 	}
 	a.saveSettings()
-	a.redraw()
 }

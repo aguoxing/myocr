@@ -52,19 +52,19 @@ func TestCleanNoteLines(t *testing.T) {
 
 func TestUpdateNotesDialog(t *testing.T) {
 	a := newTestApp()
-	a.prefsTab = prefsUpdates
-	a.updState = updAvailable
-	a.updVersion = "9.9.9"
-	a.updNotes = "### Added\n- A thing."
+	a.prefsTab.Set(prefsUpdates)
+	a.updState.Set(updAvailable)
+	a.updVersion.Set("9.9.9")
+	a.updNotes.Set("### Added\n- A thing.")
 
-	tt := ui.NewTester(a.settingsView, 1000, 700)
-	if a.updNotesOpen {
+	tt := ui.NewTester(a.prefsView, 1000, 700)
+	if a.updNotesOpen.Peek() {
 		t.Fatal("notes dialog starts open")
 	}
 	if err := tt.Click("What's new"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.updNotesOpen {
+	if !a.updNotesOpen.Peek() {
 		t.Fatal("notes dialog did not open")
 	}
 	tt.Frame()

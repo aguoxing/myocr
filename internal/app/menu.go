@@ -10,10 +10,7 @@ import (
 // language sets it again.
 func (a *app) setMenu() {
 	run := func(fn func()) func(*mygo.MenuItem, *mygo.Window) {
-		return func(*mygo.MenuItem, *mygo.Window) {
-			fn()
-			a.redraw()
-		}
+		return func(*mygo.MenuItem, *mygo.Window) { fn() }
 	}
 	name := "MyOCR"
 	language := []*mygo.MenuItem{}

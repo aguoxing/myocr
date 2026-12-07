@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,8 +55,17 @@ type engine interface {
 	Close()
 }
 
-// app is the state of the window. Everything in it is read and changed on the
-// main thread: by the views, and by goroutines through post.
+// capabilities is what the machine and the library can do, as the settings
+// show it once it is known.
+type capabilities struct {
+	ready bool
+	caps  ocr.Capabilities
+	err   string
+}
+
+// app is the state of the window. What the views show lives in signals, read
+// by the bindings and set on the main thread: by the views, and by goroutines
+// through post. The rest is read and changed on the main thread alone.
 type app struct {
 	win   *mygo.Window
 	prefs *mygo.Window
@@ -64,60 +74,190 @@ type app struct {
 
 	iconImg ui.ImageSource
 
-	settings   Settings
-	page       pageKind
-	prefsTab   prefsTab
-	pal        palette
-	split      float32
-	batchSplit float32
-	toast      string
-	toastWin   *mygo.Window
-	postFn     func(func())
-	noSave     bool
+	settings Settings
+
+	page       *ui.Signal[pageKind]
+	prefsTab   *ui.Signal[prefsTab]
+	lang       *ui.Signal[string]
+	split      *ui.Signal[float32]
+	batchSplit *ui.Signal[float32]
+
+	// The settings as the settings window's controls hold them.
+	sigLangChoice                                  *ui.Signal[int]
+	sigAppearance                                  *ui.Signal[int]
+	sigLayout                                      *ui.Signal[int]
+	sigThreads                                     *ui.Signal[int]
+	sigCompute                                     *ui.Signal[int]
+	sigProfile                                     *ui.Signal[string]
+	sigDocOriented, sigUnwarp, sigTextlineOriented *ui.Signal[bool]
+	sigTray, sigCloseToTray, sigLogin              *ui.Signal[bool]
+	sigAutoCopy, sigAutoUpdate                     *ui.Signal[bool]
+	sigAPIEnabled                                  *ui.Signal[bool]
+	sigLibrary, sigModelsRoot, sigUpdateURL        *ui.Signal[string]
+	sigAPIPort                                     *ui.Signal[string]
+
+	toast    string
+	toastWin *mygo.Window
+	ctxMain  *ui.Context
+	ctxPrefs *ui.Context
+	ctxAbout *ui.Context
+
+	postFn func(func())
+	noSave bool
 
 	eng        engine
-	libVersion string
-	engineNote string
-	profiles   []string
-	caps       ocr.Capabilities
-	capsErr    string
-	capsReady  bool
+	statusTick *ui.Signal[uint64]
+	libVersion *ui.Signal[string]
+	engineNote *ui.Signal[string]
+	profiles   *ui.Signal[[]string]
+	machine    *ui.Signal[capabilities]
 
-	img        *picture
-	imgSource  ui.ImageSource
-	zoom       float32 // manual preview scale; 0 fits the window
-	panX, panY float32
-	fitScale   float32 // fit scale of the last painted preview
-	result     *ocr.Result
-	resultText string
-	resultTab  int
-	selected   int
-	busy       bool
-	jobGen     uint64
-	errText    string
+	img          *ui.Signal[*picture]
+	imgSrc       ui.ImageSource
+	zoom         *ui.Signal[float32] // manual preview scale; 0 fits the window
+	panning      *ui.Signal[bool]
+	panX, panY   float32
+	fitScale     float32 // fit scale of the last painted preview
+	previewEl    ui.Element
+	dragX, dragY float32
+	result       *ui.Signal[*ocr.Result]
+	resultText   *ui.Signal[string]
+	resultTab    *ui.Signal[int]
+	selected     *ui.Signal[int]
+	busy         *ui.Signal[bool]
+	jobGen       uint64
+	errText      *ui.Signal[string]
 
-	batch     []*batchItem
-	batchSel  int
-	batchBusy bool
+	batch     *ui.Signal[[]*batchItem]
+	batchSel  *ui.Signal[int]
+	batchBusy *ui.Signal[bool]
 	batchGen  uint64
 
 	shot *shot
 
 	api     *api.Server
-	apiAddr string
-	apiErr  string
-	apiPort string
+	apiAddr *ui.Signal[string]
+	apiErr  *ui.Signal[string]
 
 	tray     *mygo.Tray
 	trayIcon []byte
 
-	updState     updateState
 	upd          *mygo.Update
-	updVersion   string
-	updNotes     string
-	updNotesOpen bool
-	updProgress  float64
-	updErr       string
+	updState     *ui.Signal[updateState]
+	updVersion   *ui.Signal[string]
+	updNotes     *ui.Signal[string]
+	updNotesOpen *ui.Signal[bool]
+	updProgress  *ui.Signal[float64]
+	updErr       *ui.Signal[string]
+}
+
+// initSignals makes the signals the views bind to, from the settings and the
+// language as they are.
+func (a *app) initSignals() {
+	a.page = ui.NewSignal(pageRecognize)
+	a.prefsTab = ui.NewSignal(prefsGeneral)
+	a.lang = ui.NewSignal(i18n.Language())
+	a.split = ui.NewSignal[float32](62)
+	a.batchSplit = ui.NewSignal[float32](58)
+
+	a.sigLangChoice = ui.NewSignal(langIndex(a.settings.Language))
+	a.sigAppearance = ui.NewSignal(appearanceIndex(a.settings.Appearance))
+	a.sigLayout = ui.NewSignal(layoutIndex(a.settings.Layout))
+	a.sigThreads = ui.NewSignal(threadsIndex(a.settings.Threads))
+	a.sigCompute = ui.NewSignal(computeIndex(a.settings.Compute))
+	a.sigProfile = ui.NewSignal(a.settings.Profile)
+	a.sigDocOriented = ui.NewSignal(a.settings.DocOriented)
+	a.sigUnwarp = ui.NewSignal(a.settings.Unwarp)
+	a.sigTextlineOriented = ui.NewSignal(a.settings.TextlineOriented)
+	a.sigTray = ui.NewSignal(a.settings.Tray)
+	a.sigCloseToTray = ui.NewSignal(a.settings.CloseToTray)
+	a.sigLogin = ui.NewSignal(a.settings.Login)
+	a.sigAutoCopy = ui.NewSignal(a.settings.AutoCopy)
+	a.sigAutoUpdate = ui.NewSignal(a.settings.AutoUpdate)
+	a.sigAPIEnabled = ui.NewSignal(a.settings.APIEnabled)
+	a.sigLibrary = ui.NewSignal(a.settings.Library)
+	a.sigModelsRoot = ui.NewSignal(a.settings.ModelsRoot)
+	a.sigUpdateURL = ui.NewSignal(a.settings.UpdateURL)
+	a.sigAPIPort = ui.NewSignal(strconv.Itoa(a.settings.APIPort))
+
+	a.statusTick = ui.NewSignal[uint64](0)
+	a.libVersion = ui.NewSignal("")
+	a.engineNote = ui.NewSignal("")
+	a.profiles = ui.NewSignalFunc([]string(nil), func(x, y []string) bool { return slices.Equal(x, y) })
+	a.machine = ui.NewSignal(capabilities{})
+
+	a.img = ui.NewSignal[*picture](nil)
+	a.zoom = ui.NewSignal[float32](0)
+	a.panning = ui.NewSignal(false)
+	a.result = ui.NewSignal[*ocr.Result](nil)
+	a.resultText = ui.NewSignal("")
+	a.resultTab = ui.NewSignal(0)
+	a.selected = ui.NewSignal(-1)
+	a.busy = ui.NewSignal(false)
+	a.errText = ui.NewSignal("")
+
+	a.batch = ui.NewSignalFunc([]*batchItem(nil), func(x, y []*batchItem) bool { return slices.Equal(x, y) })
+	a.batchSel = ui.NewSignal(-1)
+	a.batchBusy = ui.NewSignal(false)
+
+	a.apiAddr = ui.NewSignal("")
+	a.apiErr = ui.NewSignal("")
+
+	a.updState = ui.NewSignal(updIdle)
+	a.updVersion = ui.NewSignal("")
+	a.updNotes = ui.NewSignal("")
+	a.updNotesOpen = ui.NewSignal(false)
+	a.updProgress = ui.NewSignal[float64](0)
+	a.updErr = ui.NewSignal("")
+}
+
+func langIndex(code string) int {
+	for i, c := range []string{i18n.System, i18n.English, i18n.Chinese} {
+		if c == code {
+			return i
+		}
+	}
+	return 0
+}
+
+func appearanceIndex(code string) int {
+	switch code {
+	case "light":
+		return 1
+	case "dark":
+		return 2
+	}
+	return 0
+}
+
+func layoutIndex(code string) int {
+	modes := layout.Modes()
+	for i, m := range modes {
+		if string(m) == code {
+			return i
+		}
+	}
+	return 0
+}
+
+func threadsIndex(n int) int {
+	values := []int{0, 1, 2, 4, 8, 12, 16}
+	for i, v := range values {
+		if v == n {
+			return i
+		}
+	}
+	return 0
+}
+
+func computeIndex(code string) int {
+	switch code {
+	case "cpu":
+		return 1
+	case "gpu":
+		return 2
+	}
+	return 0
 }
 
 // Run runs the app until it quits. icon is the app's PNG.
@@ -133,16 +273,14 @@ func Run(icon []byte) error {
 		return err
 	}
 
-	a := &app{
-		icon: icon, iconImg: iconImg, eng: ocr.NewManager(),
-		selected: -1, batchSel: -1, split: 62, batchSplit: 58,
-	}
+	a := &app{icon: icon, iconImg: iconImg, eng: ocr.NewManager()}
 	mygo.App.WhenReady(func() {
 		a.settings = loadSettings()
+		a.initSignals()
 		a.settings.applyAppearance()
 		i18n.SetLanguage(i18n.Resolve(a.settings.Language, preferredLanguages()))
+		a.lang.Set(i18n.Language())
 		a.applyEngineSettings()
-		a.apiPort = strconv.Itoa(a.settings.APIPort)
 		a.startAPI()
 		a.applyUpdateSource()
 		a.syncTray()
@@ -231,7 +369,7 @@ func (a *app) showMain() {
 	mygo.App.Focus()
 }
 
-// post runs fn on the main thread and redraws the window.
+// post runs fn on the main thread.
 func (a *app) post(fn func()) {
 	if a.postFn != nil {
 		a.postFn(fn)
@@ -240,24 +378,11 @@ func (a *app) post(fn func()) {
 	if a.win == nil {
 		return
 	}
-	a.win.Update(func() {
-		fn()
-		a.redraw()
-	})
-}
-
-func (a *app) redraw() {
-	for _, w := range []*mygo.Window{a.win, a.prefs, a.about} {
-		if w != nil && !w.IsDestroyed() {
-			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-			w.Invalidate()
-		}
-	}
+	a.win.Update(fn)
 }
 
 func (a *app) showPage(p pageKind) {
-	a.page = p
-	a.redraw()
+	a.page.Set(p)
 }
 
 func (a *app) showToast(message string) { a.showToastIn(a.win, message) }
@@ -265,19 +390,48 @@ func (a *app) showToast(message string) { a.showToastIn(a.win, message) }
 // showToastIn shows message in the window it belongs to: a toast for the
 // settings window must not appear behind it, in the main one.
 func (a *app) showToastIn(win *mygo.Window, message string) {
+	if c := a.ctxFor(win); c != nil {
+		c.Toast(message)
+		return
+	}
 	a.toast, a.toastWin = message, win
-	a.redraw()
 }
 
-// flushToast draws the window's pending toast, if it is this window's.
+func (a *app) ctxFor(win *mygo.Window) *ui.Context {
+	switch {
+	case win == nil:
+		return nil
+	case win == a.win:
+		return a.ctxMain
+	case win == a.prefs:
+		return a.ctxPrefs
+	case win == a.about:
+		return a.ctxAbout
+	}
+	return nil
+}
+
+// flushToast keeps the window's context, and shows the toast that waited for
+// the window's view to be made.
 func (a *app) flushToast(win *mygo.Window) {
 	c := ui.Current()
+	switch win {
+	case a.win:
+		a.ctxMain = c
+	case a.prefs:
+		a.ctxPrefs = c
+	case a.about:
+		a.ctxAbout = c
+	}
 	if a.toast == "" || a.toastWin != win {
 		return
 	}
 	c.Toast(a.toast)
 	a.toast, a.toastWin = "", nil
 }
+
+// bumpStatus tells what shows the engine's state that it may have changed.
+func (a *app) bumpStatus() { a.statusTick.Set(a.statusTick.Peek() + 1) }
 
 // libraryPath is the ppocr_capi shared library to load.
 func (a *app) libraryPath() string {
@@ -304,22 +458,28 @@ func (a *app) modelsRoot() string {
 // refreshEngineInfo lists the model profiles, reads the library version, and
 // asks what the machine and library can do.
 func (a *app) refreshEngineInfo() {
-	a.profiles = ocr.Profiles(a.modelsRoot())
+	a.setProfiles(ocr.Profiles(a.modelsRoot()))
 	lib := a.libraryPath()
 	go func() {
 		v, verr := ocr.Version(lib)
 		caps, cerr := ocr.QueryCapabilities(lib)
 		a.post(func() {
 			if verr == nil {
-				a.libVersion = v
+				a.libVersion.Set(v)
 			}
 			if cerr == nil {
-				a.caps, a.capsErr, a.capsReady = caps, "", true
+				a.machine.Set(capabilities{ready: true, caps: caps})
 			} else {
-				a.caps, a.capsErr, a.capsReady = ocr.Capabilities{}, cerr.Error(), false
+				a.machine.Set(capabilities{err: cerr.Error()})
 			}
+			a.bumpStatus()
 		})
 	}()
+}
+
+func (a *app) setProfiles(list []string) {
+	a.profiles.Set(list)
+	a.bumpStatus()
 }
 
 // parseCompute maps the setting to the library's compute backend.
@@ -351,7 +511,7 @@ func (a *app) effectiveCompute() ocr.Compute {
 // applyEngineSettings points the engine at the configured library and models.
 func (a *app) applyEngineSettings() {
 	if list := ocr.Profiles(a.modelsRoot()); len(list) > 0 {
-		a.profiles = list
+		a.setProfiles(list)
 		found := false
 		for _, p := range list {
 			if p == a.settings.Profile {
@@ -361,18 +521,20 @@ func (a *app) applyEngineSettings() {
 		}
 		if !found {
 			a.settings.Profile = list[0]
+			a.sigProfile.Set(list[0])
 			a.saveSettings()
 		}
 	} else {
-		a.profiles = nil
+		a.setProfiles(nil)
 	}
 	cfg, err := a.engineConfig()
 	if err != nil {
-		a.engineNote = err.Error()
+		a.engineNote.Set(err.Error())
 	} else {
-		a.engineNote = ""
+		a.engineNote.Set("")
 	}
 	a.eng.Configure(cfg)
+	a.bumpStatus()
 }
 
 func (a *app) engineConfig() (ocr.Config, error) {
@@ -413,13 +575,15 @@ func (a *app) engineConfig() (ocr.Config, error) {
 }
 
 func (a *app) warmEngine() {
+	a.bumpStatus()
 	err := a.eng.Warm()
 	a.post(func() {
 		if err != nil {
-			a.engineNote = err.Error()
+			a.engineNote.Set(err.Error())
 		} else {
-			a.engineNote = ""
+			a.engineNote.Set("")
 		}
+		a.bumpStatus()
 	})
 }
 
@@ -448,12 +612,13 @@ func (a *app) layoutMode() layout.Mode { return layout.Parse(a.settings.Layout) 
 // applyLayout lays the results the app holds out anew, and tells the API.
 func (a *app) applyLayout() {
 	mode := a.layoutMode()
-	if a.result != nil {
-		a.resultText = layout.Text(a.result, mode)
+	if r := a.result.Peek(); r != nil {
+		a.resultText.Set(layout.Text(r, mode))
 	}
-	for _, it := range a.batch {
+	for _, it := range a.batch.Peek() {
 		if it.result != nil {
 			it.text = layout.Text(it.result, mode)
+			it.textSig.Set(it.text)
 		}
 	}
 	if a.api != nil {
@@ -464,18 +629,18 @@ func (a *app) applyLayout() {
 // startAPI closes the API server, then opens it if the settings ask for it.
 func (a *app) startAPI() {
 	a.stopAPI()
-	a.apiErr = ""
+	a.apiErr.Set("")
 	if !a.settings.APIEnabled {
 		return
 	}
 	srv := api.New(a.eng, a.layoutMode())
 	addr, err := srv.Start(a.settings.APIPort)
 	if err != nil {
-		a.apiErr = err.Error()
+		a.apiErr.Set(err.Error())
 		return
 	}
 	a.api = srv
-	a.apiAddr = addr
+	a.apiAddr.Set(addr)
 }
 
 func (a *app) stopAPI() {
@@ -483,21 +648,23 @@ func (a *app) stopAPI() {
 		_ = a.api.Stop()
 		a.api = nil
 	}
-	a.apiAddr = ""
+	a.apiAddr.Set("")
 }
 
-// engineLabel is the engine status in the listener's language.
+// engineLabel is the engine status in the listener's language. Its callers in
+// bindings read the status tick, so it follows the engine.
 func (a *app) engineLabel() (string, style.Color) {
+	a.statusTick.Get()
 	st := a.eng.Status()
 	switch st.State {
 	case ocr.Loading:
-		return i18n.T("Loading models…"), a.pal.muted
+		return i18n.T("Loading models…"), clrMuted
 	case ocr.Ready:
-		return i18n.T("Engine ready"), a.pal.success
+		return i18n.T("Engine ready"), clrSuccess
 	case ocr.Failed:
-		return i18n.T("Engine failed"), a.pal.danger
+		return i18n.T("Engine failed"), clrDanger
 	}
-	return i18n.T("Engine not loaded"), a.pal.faint
+	return i18n.T("Engine not loaded"), clrFaint
 }
 
 func mygoVersion() string {

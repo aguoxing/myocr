@@ -67,7 +67,7 @@ func httpGet(ctx context.Context, url string) (io.ReadCloser, error) {
 
 // checkUpdatesFromMenu opens the settings on the updates and checks there.
 func (a *app) checkUpdatesFromMenu() {
-	a.prefsTab = prefsUpdates
+	a.prefsTab.Set(prefsUpdates)
 	a.openPrefs()
 	a.checkUpdates(false)
 }
@@ -76,16 +76,18 @@ func (a *app) checkUpdatesFromMenu() {
 // one. A silent check leaves the news to a toast in the main window; the
 // settings show the outcome either way.
 func (a *app) checkUpdates(silent bool) {
-	if a.updState == updChecking || a.updState == updDownloading {
+	switch a.updState.Peek() {
+	case updChecking, updDownloading:
 		return
 	}
 	if !mygo.Updater.Enabled() {
-		a.updState, a.updErr = updFailed, i18n.T("Updates are not enabled in this build.")
-		a.redraw()
+		a.updState.Set(updFailed)
+		a.updErr.Set(i18n.T("Updates are not enabled in this build."))
 		return
 	}
-	a.updState, a.updErr, a.upd = updChecking, "", nil
-	a.redraw()
+	a.updState.Set(updChecking)
+	a.updErr.Set("")
+	a.upd = nil
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
@@ -93,20 +95,21 @@ func (a *app) checkUpdates(silent bool) {
 		a.post(func() {
 			switch {
 			case err != nil:
-				a.updState = updFailed
-				a.updErr = i18n.Tf("Could not check for updates: %s", err.Error())
+				a.updState.Set(updFailed)
+				a.updErr.Set(i18n.Tf("Could not check for updates: %s", err.Error()))
 				if !silent {
-					a.showToastIn(a.prefs, a.updErr)
+					a.showToastIn(a.prefs, i18n.Tf("Could not check for updates: %s", err.Error()))
 				}
 			case up == nil:
-				a.updState = updCurrent
+				a.updState.Set(updCurrent)
 				if !silent {
 					a.showToastIn(a.prefs, i18n.T("You're on the latest version."))
 				}
 			default:
-				a.updState, a.upd = updAvailable, up
-				a.updVersion = up.Version
-				a.updNotes = up.Notes
+				a.upd = up
+				a.updVersion.Set(up.Version)
+				a.updNotes.Set(up.Notes)
+				a.updState.Set(updAvailable)
 				if silent {
 					a.showToast(i18n.Tf("Version %s is available. Install it in Settings › Updates.", up.Version))
 				}
@@ -117,24 +120,25 @@ func (a *app) checkUpdates(silent bool) {
 
 // installUpdate downloads the update found and restarts into it.
 func (a *app) installUpdate() {
-	if a.upd == nil || a.updState == updDownloading {
+	if a.upd == nil || a.updState.Peek() == updDownloading {
 		return
 	}
 	up := a.upd
-	a.updState, a.updProgress = updDownloading, -1
-	a.redraw()
+	a.updState.Set(updDownloading)
+	a.updProgress.Set(-1)
 	go func() {
 		err := up.Install(context.Background(), func(downloaded, total int64) {
 			if total <= 0 {
 				return
 			}
 			p := float64(downloaded) / float64(total)
-			a.post(func() { a.updProgress = p })
+			a.post(func() { a.updProgress.Set(p) })
 		})
 		if err != nil {
 			msg := i18n.Tf("Could not install the update: %s", err.Error())
 			a.post(func() {
-				a.updState, a.updErr = updFailed, msg
+				a.updState.Set(updFailed)
+				a.updErr.Set(msg)
 				a.showToastIn(a.prefs, msg)
 			})
 			return

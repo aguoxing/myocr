@@ -45,19 +45,19 @@ func TestTinyProfilesStayOnCPU(t *testing.T) {
 // Recognizing shows the text the engine answered with.
 func TestRecognizeShowsResult(t *testing.T) {
 	a := newTestApp()
-	a.img = testPicture("page.png")
+	a.img.Set(testPicture("page.png"))
 	ch := posts(a)
 
 	a.recognize()
 	runPost(t, ch)
 
-	if a.result == nil {
+	if a.result.Peek() == nil {
 		t.Fatal("no result")
 	}
-	if a.resultText != "hello world" {
+	if a.resultText.Peek() != "hello world" {
 		t.Errorf("text = %q", a.resultText)
 	}
-	if a.busy {
+	if a.busy.Peek() {
 		t.Error("still busy")
 	}
 }
@@ -80,13 +80,13 @@ func TestSwitchingImageDropsOldResult(t *testing.T) {
 	runPost(t, ch)
 	runPost(t, ch)
 
-	if a.img == nil || a.img.name != "second.png" {
-		t.Fatalf("picture = %v", a.img)
+	if a.img.Peek() == nil || a.img.Peek().name != "second.png" {
+		t.Fatalf("picture = %v", a.img.Peek())
 	}
-	if a.result == nil || a.resultText != "hello world" {
-		t.Errorf("result = %v, text = %q", a.result, a.resultText)
+	if a.result.Peek() == nil || a.resultText.Peek() != "hello world" {
+		t.Errorf("result = %v, text = %q", a.result.Peek(), a.resultText.Peek())
 	}
-	if a.busy {
+	if a.busy.Peek() {
 		t.Error("still busy")
 	}
 }
@@ -96,19 +96,19 @@ func TestRecognitionFailure(t *testing.T) {
 	a := newTestApp()
 	fake := a.eng.(*fakeEngine)
 	fake.err = os.ErrNotExist
-	a.img = testPicture("page.png")
+	a.img.Set(testPicture("page.png"))
 	ch := posts(a)
 
 	a.recognize()
 	runPost(t, ch)
 
-	if a.result != nil || a.resultText != "" {
-		t.Errorf("result = %v, text = %q", a.result, a.resultText)
+	if a.result.Peek() != nil || a.resultText.Peek() != "" {
+		t.Errorf("result = %v, text = %q", a.result.Peek(), a.resultText.Peek())
 	}
-	if a.errText == "" {
+	if a.errText.Peek() == "" {
 		t.Error("no reason shown")
 	}
-	if a.busy {
+	if a.busy.Peek() {
 		t.Error("still busy")
 	}
 }
@@ -121,17 +121,17 @@ func TestBatchRecognizesEveryImage(t *testing.T) {
 	a.appendBatch(testPicture("two.png"))
 
 	a.runBatch()
-	if !a.batchBusy {
+	if !a.batchBusy.Peek() {
 		t.Fatal("not busy after starting")
 	}
 	runPost(t, ch)
 	runPost(t, ch)
 	runPost(t, ch)
 
-	if a.batchBusy {
+	if a.batchBusy.Peek() {
 		t.Error("still busy after the last post")
 	}
-	for _, it := range a.batch {
+	for _, it := range a.batch.Peek() {
 		if it.text != "hello world" {
 			t.Errorf("%s: text = %q, err = %q", it.name, it.text, it.err)
 		}
@@ -156,8 +156,8 @@ func TestClearBatchDropsRunningResults(t *testing.T) {
 	runPost(t, ch)
 	runPost(t, ch)
 
-	if len(a.batch) != 0 || a.batchBusy {
-		t.Errorf("batch = %d items, busy = %v", len(a.batch), a.batchBusy)
+	if len(a.batch.Peek()) != 0 || a.batchBusy.Peek() {
+		t.Errorf("batch = %d items, busy = %v", len(a.batch.Peek()), a.batchBusy.Peek())
 	}
 }
 
@@ -169,17 +169,17 @@ func TestLayoutShapesText(t *testing.T) {
 		{Text: "two", X1: 0, Y1: 30, X2: 50, Y2: 30, X3: 50, Y3: 50, X4: 0, Y4: 50},
 	}}
 	a.setLayout(layout.MultiNone)
-	a.img = testPicture("page.png")
+	a.img.Set(testPicture("page.png"))
 	ch := posts(a)
 
 	a.recognize()
 	runPost(t, ch)
-	if a.resultText != "one two" {
+	if a.resultText.Peek() != "one two" {
 		t.Errorf("multi_none: text = %q", a.resultText)
 	}
 
 	a.setLayout(layout.MultiLine)
-	if a.resultText != "one\ntwo" {
+	if a.resultText.Peek() != "one\ntwo" {
 		t.Errorf("multi_line: text = %q", a.resultText)
 	}
 }
@@ -204,10 +204,10 @@ func TestDropLoadsAndRecognizes(t *testing.T) {
 	runPost(t, ch)
 	runPost(t, ch)
 
-	if a.img == nil || a.img.name != "dropped.png" {
-		t.Fatalf("picture = %v", a.img)
+	if a.img.Peek() == nil || a.img.Peek().name != "dropped.png" {
+		t.Fatalf("picture = %v", a.img.Peek())
 	}
-	if a.resultText != "hello world" {
+	if a.resultText.Peek() != "hello world" {
 		t.Errorf("text = %q", a.resultText)
 	}
 }
@@ -220,14 +220,14 @@ func TestRailSwitchesPages(t *testing.T) {
 	if err := tt.Click("Batch"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageBatch {
-		t.Errorf("page = %v", a.page)
+	if a.page.Peek() != pageBatch {
+		t.Errorf("page = %v", a.page.Peek())
 	}
 	if err := tt.Click("Recognize"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageRecognize {
-		t.Errorf("page = %v", a.page)
+	if a.page.Peek() != pageRecognize {
+		t.Errorf("page = %v", a.page.Peek())
 	}
 }
 

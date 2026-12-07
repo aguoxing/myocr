@@ -33,6 +33,17 @@ type batchItem struct {
 	result *ocr.Result
 	text   string
 	err    string
+
+	// What the batch's views show, as the item changes.
+	textSig *ui.Signal[string]
+	errSig  *ui.Signal[string]
+}
+
+func newBatchItem(p *picture) *batchItem {
+	return &batchItem{
+		name: p.name, path: p.path, img: p.img, src: p.src,
+		textSig: ui.NewSignal(""), errSig: ui.NewSignal(""),
+	}
 }
 
 func imageFilters() []mygo.FileFilter {
@@ -60,7 +71,7 @@ func (a *app) dropPaths(paths []string) {
 	if len(paths) == 0 {
 		return
 	}
-	if a.page == pageBatch {
+	if a.page.Peek() == pageBatch {
 		a.loadPaths(paths, true)
 		return
 	}
@@ -171,14 +182,15 @@ func (a *app) adoptImage(name string, data []byte) {
 
 // loadPicture shows p and recognizes it, discarding any result on its way.
 func (a *app) loadPicture(p *picture) {
-	a.img = p
-	a.imgSource = p.src
-	a.zoom, a.panX, a.panY, a.fitScale = 0, 0, 0, 0
-	a.result = nil
-	a.resultText = ""
-	a.selected = -1
-	a.errText = ""
-	a.busy = false
+	a.img.Set(p)
+	a.imgSrc = p.src
+	a.zoom.Set(0)
+	a.panX, a.panY, a.fitScale = 0, 0, 0
+	a.result.Set(nil)
+	a.resultText.Set("")
+	a.selected.Set(-1)
+	a.errText.Set("")
+	a.busy.Set(false)
 	a.jobGen++
 	a.showPage(pageRecognize)
 	a.recognize()
@@ -193,36 +205,40 @@ func (a *app) recognizePreview() {
 // recognize runs OCR on the image off the UI thread; a newer run, or another
 // image, makes its answer stale.
 func (a *app) recognize() {
-	if a.img == nil {
+	img := a.img.Peek()
+	if img == nil {
 		a.showToast(i18n.T("Open an image first"))
 		return
 	}
-	if a.busy {
+	if a.busy.Peek() {
 		return
 	}
 	a.jobGen++
 	gen := a.jobGen
-	a.busy = true
-	a.errText = ""
-	data := a.img.img.Data
-	a.redraw()
+	a.busy.Set(true)
+	a.errText.Set("")
+	data := img.img.Data
 	go func() {
 		r, err := a.eng.Recognize(data)
 		a.post(func() {
 			if gen != a.jobGen {
 				return
 			}
-			a.busy = false
+			a.busy.Set(false)
 			if err != nil {
-				a.errText = err.Error()
+				a.errText.Set(err.Error())
 				a.showToast(i18n.T("Recognition failed"))
 				return
 			}
-			a.result = r
-			a.resultText = layout.Text(r, a.layoutMode())
-			a.selected = -1
-			if a.settings.AutoCopy && a.resultText != "" {
-				a.copyText(a.resultText)
+			a.result.Set(r)
+			text := layout.Text(r, a.layoutMode())
+			a.resultText.Set(text)
+			a.selected.Set(-1)
+			// The boxes are painted over the preview, which nothing else
+			// repaints when a result arrives.
+			a.repaintPreview()
+			if a.settings.AutoCopy && text != "" {
+				a.copyText(text)
 			}
 		})
 	}()
@@ -241,32 +257,34 @@ func (a *app) copyText(text string) {
 }
 
 func (a *app) copyResultText() {
-	a.copyText(a.resultText)
+	a.copyText(a.resultText.Peek())
 }
 
 // exportResult saves the recognized text as "txt", "md" or "json".
 func (a *app) exportResult(kind string) {
-	if a.result == nil {
+	r := a.result.Peek()
+	if r == nil {
 		a.showToast(i18n.T("No result to export"))
 		return
 	}
 	base := "ocr"
-	if a.img != nil && a.img.name != "" {
-		base = strings.TrimSuffix(a.img.name, filepath.Ext(a.img.name))
+	if img := a.img.Peek(); img != nil && img.name != "" {
+		base = strings.TrimSuffix(img.name, filepath.Ext(img.name))
 	}
+	text := a.resultText.Peek()
 	content, ext := "", ".txt"
 	switch kind {
 	case "md":
-		content, ext = export.Markdown(base, a.resultText), ".md"
+		content, ext = export.Markdown(base, text), ".md"
 	case "json":
-		data, err := export.JSON(a.result)
+		data, err := export.JSON(r)
 		if err != nil {
 			a.showToast(err.Error())
 			return
 		}
 		content, ext = string(data), ".json"
 	default:
-		content = a.resultText
+		content = text
 	}
 	a.saveText(base+ext, content)
 }

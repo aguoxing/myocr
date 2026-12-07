@@ -181,16 +181,19 @@ func (s Settings) applyAppearance() {
 func (a *app) setLanguage(code string) {
 	a.settings.Language = code
 	i18n.SetLanguage(i18n.Resolve(code, preferredLanguages()))
+	a.sigLangChoice.Set(langIndex(code))
 	a.saveSettings()
 	if a.win != nil {
 		a.setMenu()
 	}
-	a.redraw()
+	if a.lang != nil {
+		a.lang.Set(i18n.Language())
+	}
 }
 
 func (a *app) setAppearance(mode string) {
 	a.settings.Appearance = mode
+	a.sigAppearance.Set(appearanceIndex(mode))
 	a.settings.applyAppearance()
 	a.saveSettings()
-	a.redraw()
 }

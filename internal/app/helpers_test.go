@@ -57,12 +57,11 @@ func newTestApp() *app {
 	a := &app{
 		settings: defaultSettings(),
 		noSave:   true,
-		selected: -1,
-		batchSel: -1,
 		eng:      newFakeEngine("hello world"),
 	}
 	a.settings.AutoCopy = false
-	a.profiles = []string{"v6_tiny"}
+	a.initSignals()
+	a.profiles.Set([]string{"v6_tiny"})
 	return a
 }
 
