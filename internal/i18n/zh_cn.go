@@ -24,6 +24,7 @@ var zhCN = map[string]string{
 	"Copied to the clipboard":                "已复制到剪贴板",
 	"Copy":                                   "复制",
 	"Copy All":                               "全部复制",
+	"Copy line":                              "复制该行",
 	"Copy Text":                              "复制文本",
 	"Could not open %s":                      "无法打开 %s",
 	"Cut":                                    "剪切",

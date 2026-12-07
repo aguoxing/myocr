@@ -85,10 +85,12 @@ func (a *app) previewArea(p *picture) {
 		return s.CursorGrab
 	}))
 	card.OnPointer(a.previewPointer)
-	card.Ref(&a.previewEl)
 	card.Children(func() {
 		anchor := ui.Box().Style(s.Width(s.Fill), s.Height(0))
 		inner := ui.Box().Style(s.Grow(1))
+		// Repaint marks this box, not the card: the overlay is cached
+		// with it, so a repaint of an ancestor leaves it as it was.
+		inner.Ref(&a.previewEl)
 		inner.DrawOver(func(paint *ui.Painter, r ui.Rect) {
 			paint.Clip(r, 10, func() { a.drawPreview(paint, r, p) })
 		})
@@ -247,13 +249,24 @@ func (a *app) drawBoxes(p *ui.Painter, x0, y0, scale float32) {
 	if img.img.Width <= 0 || img.img.Height <= 0 {
 		return
 	}
+	sel := a.selected.Peek()
 	for i, line := range r.Lines {
 		corners := line.Corners()
-		color := clrAccent.Alpha(0.8)
+		color := clrAccent.Alpha(0.6)
 		width := float32(1.2)
-		if i == a.selected.Peek() {
+		if i == sel {
 			color = clrAccent
-			width = 2
+			width = 2.4
+			path := &ui.Path{}
+			for j := 0; j < 4; j++ {
+				x, y := x0+corners[j].X*scale, y0+corners[j].Y*scale
+				if j == 0 {
+					path.MoveTo(x, y)
+				} else {
+					path.LineTo(x, y)
+				}
+			}
+			p.FillPath(path.Close(), clrAccent.Alpha(0.2))
 		}
 		for j := 0; j < 4; j++ {
 			from, to := corners[j], corners[(j+1)%4]
@@ -366,6 +379,13 @@ func (a *app) resultRow(i int, text string, score float64) {
 		ui.Text(fmt.Sprint(i+1)).Style(s.FontSize(10), s.Width(22), s.TextColor(clrFaint))
 		ui.Text(text).Style(s.FontSize(12), s.TextColor(clrText), s.Grow(1), s.SingleLine(true))
 		ui.Textf("%.0f%%", score*100).Style(s.FontSize(10), s.TextColor(clrFaint))
+		copyBtn := ui.ButtonBase().
+			Style(s.Width(22), s.Height(22), s.Radius(5), s.TextColor(clrFaint),
+				s.Hover(s.Background(clrHover), s.TextColor(clrText)),
+				s.Pressed(s.Background(clrPress))).
+			Label(i18n.T("Copy line"))
+		copyBtn.Children(func() { ui.Icon(iconCopy).Style(s.Width(12), s.Height(12)) })
+		copyBtn.OnClick(func() { a.copyText(text) })
 	})
 }
 
