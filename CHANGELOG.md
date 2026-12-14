@@ -4,6 +4,36 @@ All notable changes to MyOCR are documented here. The format follows [Keep a Cha
 
 The English text is the release body and the update manifest's notes. Chinese translations live in `<!--zh-->…<!--/zh-->` blocks inside each version's section; the app's update dialog shows them to Chinese users and ignores them otherwise.
 
+## [0.2.0] - 2026-12-14
+
+### Added
+
+- Each line in the results list has a copy button, and the selected line's box is filled with the accent color over a thicker outline.
+- The interface is rebuilt on mygo 1.0's signals: views run once per window and update through bindings, so switching themes and pages no longer rebuilds them.
+
+### Changed
+
+- mygo is upgraded to 1.0.0-beta.13 (from 1.0.0-beta.2), bringing the 1.0 UI engine's performance and platform fixes.
+
+### Fixed
+
+- Selecting a result line or zooming the preview repaints the overlay's box itself; before, the cached overlay kept stale boxes after a row click.
+
+<!--zh-->
+### 新增
+
+- 结果列表每一行都有复制按钮，选中行的识别框以强调色填充并加粗描边。
+- 界面改用 mygo 1.0 的信号驱动：视图每个窗口只构建一次，通过绑定更新，切换主题与页面不再重建。
+
+### 变更
+
+- mygo 升级至 1.0.0-beta.13（原 1.0.0-beta.2），获得 1.0 UI 引擎的性能与平台修复。
+
+### 修复
+
+- 选中结果行或缩放预览时重绘叠加层自身的识别框；此前缓存的叠加层在点击行后仍显示旧框。
+<!--/zh-->
+
 ## [0.1.3] - 2026-12-01
 
 ### Changed
